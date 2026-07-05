@@ -1,0 +1,182 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-05 New Client Onboarding",
+  "description": "Triggered via webhook when a new client is added. Inserts client into the clients sheet, creates a welcome call calendar event 7 days out, and sends a WhatsApp welcome message to the client.",
+  "tags": ["clients", "onboarding", "calendar", "whatsapp", "webhook"],
+  "template": {
+    "displayName": "WF-05 New Client Onboarding",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When New Client Onboarded via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Insert Client into Clients Sheet",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "values": {
+              "name": "{{trigger['body']['name']}}",
+              "company": "{{trigger['body']['company']}}",
+              "phone": "{{trigger['body']['phone']}}",
+              "email": "{{trigger['body']['email']}}",
+              "gstin": "{{trigger['body']['gstin']}}",
+              "pan": "{{trigger['body']['pan']}}",
+              "onboardDate": "{{trigger['body']['onboardDate'] || ''}}",
+              "status": "active"
+            }
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "insert_row",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "values": {
+              "type": "MANUAL",
+              "schema": {
+                "name": { "type": "SHORT_TEXT", "required": false, "displayName": "Name", "defaultValue": "" },
+                "company": { "type": "SHORT_TEXT", "required": false, "displayName": "Company", "defaultValue": "" },
+                "phone": { "type": "SHORT_TEXT", "required": false, "displayName": "Phone", "defaultValue": "" },
+                "email": { "type": "SHORT_TEXT", "required": false, "displayName": "Email", "defaultValue": "" },
+                "gstin": { "type": "SHORT_TEXT", "required": false, "displayName": "GSTIN", "defaultValue": "" },
+                "pan": { "type": "SHORT_TEXT", "required": false, "displayName": "PAN", "defaultValue": "" },
+                "onboardDate": { "type": "SHORT_TEXT", "required": false, "displayName": "Onboard Date", "defaultValue": "" },
+                "status": { "type": "SHORT_TEXT", "required": false, "displayName": "Status", "defaultValue": "" }
+              }
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Prepare Calendar Event Data",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "webhookBody": "{{trigger['body']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const body = inputs.webhookBody || {};\n  const now = new Date();\n  const sevenDaysOut = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);\n  const startStr = sevenDaysOut.toISOString().split('T')[0] + 'T10:00:00+05:30';\n  const endStr = sevenDaysOut.toISOString().split('T')[0] + 'T10:30:00+05:30';\n  return {\n    summary: `Welcome Call - ${body.name} (${body.company || 'New Client'})`,\n    start: startStr,\n    end: endStr,\n    clientName: body.name || 'Client',\n    clientPhone: body.phone || ''\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Create Google Calendar Welcome Event",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "summary": "{{step_2['summary']}}",
+                "start": "{{step_2['start']}}",
+                "end": "{{step_2['end']}}",
+                "reminders": "10"
+              },
+              "pieceName": "@puchoaistudio/tool-google-calendar",
+              "actionName": "create_event",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "summary": { "type": "MANUAL" },
+                "start": { "type": "MANUAL" },
+                "end": { "type": "MANUAL" },
+                "reminders": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Send WhatsApp Welcome to Client",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "to": "{{step_2['clientPhone']}}",
+                  "text": "\\u{1F44B} Dear {{step_2['clientName']}},\n\nWelcome to our CA practice! We're delighted to have you on board. \\u{1F3E2}\n\nWe have scheduled a welcome call for the upcoming week to understand your requirements better. Our team will reach out to you shortly.\n\nLooking forward to a great partnership! \\u{1F91D}"
+                },
+                "pieceName": "@puchoaistudio/tool-whatsapp",
+                "actionName": "sendMessage",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "to": { "type": "MANUAL" },
+                  "text": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Return Success Response",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "message": "Client {{trigger['body']['name']}} onboarded successfully",
+                      "welcome_scheduled": true
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

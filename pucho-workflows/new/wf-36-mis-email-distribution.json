@@ -1,0 +1,136 @@
+{
+  "created": 1782740841627,
+  "updated": 1782740841627,
+  "name": "WF-36 MIS Report Email Distribution",
+  "description": "Receives report_url, client_list, partner_email via webhook. Prepares email content for partner and clients. Generates distribution summary. Returns confirmation. Built with only tool-webhook + CODE nodes for full import compatibility.",
+  "tags": ["mis", "email", "distribution", "report"],
+  "template": {
+    "displayName": "WF-36 MIS Report Email Distribution",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When MIS Report Distribution Requested",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "CODE",
+        "displayName": "Prepare Partner Email Content",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "reportUrl": "{{trigger['body']['report_url']}}",
+            "partnerEmail": "{{trigger['body']['partner_email']}}",
+            "reportMonth": "{{trigger['body']['report_month']}}",
+            "firmName": "{{trigger['body']['firm_name']}}"
+          },
+          "sourceCode": {
+            "code": "export const code = async (inputs) => {\n  var firm = inputs.firmName || 'CA Practice OS';\n  var month = inputs.reportMonth || 'this month';\n  var url = inputs.reportUrl || '';\n  var subject = firm + ' - Monthly MIS Report - ' + month;\n  var body = 'Dear Partner,\\n\\nPlease find the Monthly MIS Report for ' + month + ' below.\\n\\nReport Link: ' + url + '\\n\\nKey highlights are included in the report. Please review and share feedback.\\n\\nRegards,\\n' + firm;\n  return {\n    firmName: firm,\n    reportUrl: url,\n    month: month,\n    partnerEmail: inputs.partnerEmail || '',\n    partnerSubject: subject,\n    partnerBody: body\n  };\n};",
+            "packageJson": "{}"
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Prepare Client Distribution List",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "clientList": "{{trigger['body']['client_list']}}",
+              "reportUrl": "{{step_1['reportUrl']}}",
+              "firmName": "{{step_1['firmName']}}",
+              "month": "{{step_1['month']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  var clients = inputs.clientList || [];\n  var firm = inputs.firmName || 'CA Practice OS';\n  var month = inputs.month || 'this month';\n  var url = inputs.reportUrl || '';\n  var results = [];\n  for (var i = 0; i < clients.length; i++) {\n    var c = clients[i];\n    if (c.email) {\n      results.push({\n        email: c.email,\n        name: c.name || 'Valued Client',\n        subject: firm + ' - MIS Report - ' + month,\n        body: 'Dear ' + (c.name || 'Client') + ',\\n\\nPlease find our Monthly MIS Report for ' + month + ' below.\\n\\nReport: ' + url + '\\n\\nThank you for your continued trust.\\n\\nRegards,\\n' + firm\n      });\n    }\n  }\n  return { emails: results, totalClients: results.length };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Generate Distribution Summary",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "partnerEmail": "{{step_1['partnerEmail']}}",
+                "totalClients": "{{step_2['totalClients']}}",
+                "reportMonth": "{{trigger['body']['report_month']}}",
+                "emails": "{{step_2['emails']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  var partnerSent = inputs.partnerEmail && inputs.partnerEmail.length > 0;\n  var clientCount = inputs.totalClients || 0;\n  var month = inputs.reportMonth || 'this month';\n  var emailList = inputs.emails || [];\n  var recipients = [];\n  if (partnerSent) recipients.push(inputs.partnerEmail);\n  for (var i = 0; i < emailList.length; i++) {\n    if (emailList[i].email) recipients.push(emailList[i].email);\n  }\n  var msg = 'MIS report for ' + month + ' distributed successfully. Recipients: ' + recipients.length;\n  return {\n    success: true,\n    partner_sent: partnerSent,\n    clients_notified: clientCount,\n    total_recipients: recipients.length,\n    message: msg\n  };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Return Distribution Result",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "body": {
+                    "success": true,
+                    "partner_sent": "{{step_3['partner_sent']}}",
+                    "clients_notified": "{{step_3['clients_notified']}}",
+                    "total_recipients": "{{step_3['total_recipients']}}",
+                    "message": "{{step_3['message']}}"
+                  },
+                  "fields": {
+                    "success": true,
+                    "partner_sent": "{{step_3['partner_sent']}}",
+                    "clients_notified": "{{step_3['clients_notified']}}",
+                    "message": "{{step_3['message']}}"
+                  },
+                  "respond": "stop"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

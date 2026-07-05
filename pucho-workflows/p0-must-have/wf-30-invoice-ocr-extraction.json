@@ -1,0 +1,227 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-30 Invoice OCR & Data Extraction",
+  "description": "Receives an invoice PDF URL via webhook. Uses OCR (askImage/PDF) to extract raw invoice data, then LLM parses it into structured JSON (invoice_no, invoice_date, vendor_name, vendor_gstin, taxable_value, cgst, sgst, igst, total). Inserts the extracted record into the invoices sheet (97546527), saves the PDF to Google Drive, and returns the extracted data.",
+  "tags": ["invoice", "ocr", "extraction", "automation"],
+  "template": {
+    "displayName": "WF-30 Invoice OCR & Data Extraction",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Invoice PDF Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "OCR Parse Invoice PDF",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "model": "gpt-4o",
+            "url": "{{trigger['body']['invoice_pdf_url']}}",
+            "query": "You are an invoice data extraction system. Analyze this Indian tax invoice PDF image and extract ALL of the following fields exactly as they appear:\n1. Invoice Number\n2. Invoice Date (DD/MM/YYYY or YYYY-MM-DD format)\n3. Vendor/Supplier Name\n4. Vendor GSTIN (15-character alphanumeric)\n5. Taxable Value (base amount before tax)\n6. CGST Amount\n7. SGST Amount\n8. IGST Amount\n9. Total Invoice Amount (including taxes)\n10. HSN/SAC Code if present\n\nList each field with its extracted value clearly."
+          },
+          "pieceName": "@puchoaistudio/tool-ocr-analytics",
+          "actionName": "askImage/PDF",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "model": { "type": "MANUAL" },
+            "url": { "type": "MANUAL" },
+            "query": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "LLM Extract Structured Invoice JSON",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "model": "gpt-4o",
+              "query": "Based on the following OCR-extracted text from an Indian tax invoice, extract structured JSON data.\n\nOCR Text:\n{{step_1['data']['response']}}\n\nReturn ONLY valid JSON with these exact fields (use null if not found):\n{\n  \"invoice_no\": \"string\",\n  \"invoice_date\": \"YYYY-MM-DD\",\n  \"vendor_name\": \"string\",\n  \"vendor_gstin\": \"string (15 chars)\",\n  \"taxable_value\": number,\n  \"cgst\": number,\n  \"sgst\": number,\n  \"igst\": number,\n  \"total\": number,\n  \"hsn_code\": \"string or null\"\n}\n\nDo not include any text outside the JSON object.",
+              "temperature": 0.2,
+              "maxTokens": "800"
+            },
+            "pieceName": "@puchoaistudio/tool-llm-ai",
+            "actionName": "askLlm",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "model": { "type": "MANUAL" },
+              "query": { "type": "MANUAL" },
+              "temperature": { "type": "MANUAL" },
+              "maxTokens": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Parse LLM JSON & Prepare Invoice Record",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "llmOutput": "{{step_2['data']['response']}}",
+                "pdfUrl": "{{trigger['body']['invoice_pdf_url']}}",
+                "clientId": "{{trigger['body']['client_id']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const t = inputs.llmOutput || '';\n  const m = t.match(/\\{[\\s\\S]*\\}/);\n  let invoice = {};\n  try { invoice = JSON.parse(m ? m[0] : t); } catch (e) {\n    return { error: 'parse_failed', raw: t.substring(0, 300) };\n  }\n  const invoiceId = 'INV-' + Date.now() + '-' + Math.floor(Math.random() * 1000);\n  return {\n    invoice_id: invoiceId,\n    invoice_no: invoice.invoice_no || 'UNKNOWN',\n    invoice_date: invoice.invoice_date || '',\n    vendor_name: invoice.vendor_name || '',\n    vendor_gstin: invoice.vendor_gstin || '',\n    taxable_value: invoice.taxable_value || 0,\n    cgst: invoice.cgst || 0,\n    sgst: invoice.sgst || 0,\n    igst: invoice.igst || 0,\n    total: invoice.total || 0,\n    hsn_code: invoice.hsn_code || '',\n    pdf_url: inputs.pdfUrl || '',\n    client_id: inputs.clientId || '',\n    status: 'pending',\n    created_at: new Date().toISOString()\n  };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Insert Invoice into Invoices Sheet",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "97546527",
+                  "values": {
+                    "id": "{{step_3['invoice_id']}}",
+                    "invoice_no": "{{step_3['invoice_no']}}",
+                    "invoice_date": "{{step_3['invoice_date']}}",
+                    "vendor_name": "{{step_3['vendor_name']}}",
+                    "vendor_gstin": "{{step_3['vendor_gstin']}}",
+                    "taxable_value": "{{step_3['taxable_value']}}",
+                    "cgst": "{{step_3['cgst']}}",
+                    "sgst": "{{step_3['sgst']}}",
+                    "igst": "{{step_3['igst']}}",
+                    "total": "{{step_3['total']}}",
+                    "status": "pending",
+                    "pdf_url": "{{step_3['pdf_url']}}",
+                    "client_id": "{{step_3['client_id']}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "id": { "type": "SHORT_TEXT", "required": false, "displayName": "ID", "defaultValue": "" },
+                      "invoice_no": { "type": "SHORT_TEXT", "required": false, "displayName": "Invoice No", "defaultValue": "" },
+                      "invoice_date": { "type": "SHORT_TEXT", "required": false, "displayName": "Invoice Date", "defaultValue": "" },
+                      "vendor_name": { "type": "SHORT_TEXT", "required": false, "displayName": "Vendor Name", "defaultValue": "" },
+                      "vendor_gstin": { "type": "SHORT_TEXT", "required": false, "displayName": "Vendor GSTIN", "defaultValue": "" },
+                      "taxable_value": { "type": "NUMBER", "required": false, "displayName": "Taxable Value", "defaultValue": "0" },
+                      "cgst": { "type": "NUMBER", "required": false, "displayName": "CGST", "defaultValue": "0" },
+                      "sgst": { "type": "NUMBER", "required": false, "displayName": "SGST", "defaultValue": "0" },
+                      "igst": { "type": "NUMBER", "required": false, "displayName": "IGST", "defaultValue": "0" },
+                      "total": { "type": "NUMBER", "required": false, "displayName": "Total", "defaultValue": "0" },
+                      "status": { "type": "SHORT_TEXT", "required": false, "displayName": "Status", "defaultValue": "" },
+                      "pdf_url": { "type": "SHORT_TEXT", "required": false, "displayName": "PDF URL", "defaultValue": "" },
+                      "client_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Client ID", "defaultValue": "" }
+                    }
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Save Invoice PDF to Google Drive",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "title": "Invoice_{{step_3['invoice_no']}}_{{step_3['vendor_name']}}.pdf",
+                    "file": "{{step_3['pdf_url']}}",
+                    "folder_id": ""
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-drive",
+                  "actionName": "upload_gdrive_file",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "title": { "type": "MANUAL" },
+                    "file": { "type": "MANUAL" },
+                    "folder_id": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Return Extracted Invoice Data",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "responseType": "json",
+                      "fields": {
+                        "success": true,
+                        "invoice": "{{step_3}}",
+                        "drive_file": "{{step_5['data']['id'] || ''}}"
+                      },
+                      "respond": "stop"
+                    },
+                    "pieceName": "@puchoaistudio/tool-webhook",
+                    "actionName": "return_response",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "responseType": { "type": "MANUAL" },
+                      "fields": { "type": "MANUAL", "schema": {} },
+                      "respond": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

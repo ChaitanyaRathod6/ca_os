@@ -1,0 +1,226 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-38 Custom Report Builder",
+  "description": "Receives a report_config via webhook with metrics selection, date_range, and output format (pdf/csv). Reads the relevant sheets from Google Sheets based on config (clients, complianceItems, invoices, notices). Code node aggregates and filters data per the config. If format is 'pdf', creates a Google Drive PDF file. If 'csv', generates CSV content. Returns the report URL/download link.",
+  "tags": ["report", "custom", "builder", "analytics", "export"],
+  "template": {
+    "displayName": "WF-38 Custom Report Builder",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Custom Report Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Clients Data",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "limit": 2000
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Compliance Items",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "397389916",
+              "limit": 2000
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Read Invoices Data",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "97546527",
+                "limit": 2000
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "limit": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Read Notices Data",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "664138993",
+                  "limit": 2000
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "get_all_rows",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "limit": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "CODE",
+                "displayName": "Aggregate Data Based on Report Config",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "reportConfig": "{{trigger['body']['report_config']}}",
+                    "clients": "{{step_1['data']}}",
+                    "compliance": "{{step_2['data']}}",
+                    "invoices": "{{step_3['data']}}",
+                    "notices": "{{step_4['data']}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const config = inputs.reportConfig || {};\n  const metrics = config.metrics || ['all'];\n  const dateRange = config.date_range || {};\n  const fmt = (config.format || 'json').toLowerCase();\n  const clients = inputs.clients || [];\n  const compliance = inputs.compliance || [];\n  const invoices = inputs.invoices || [];\n  const notices = inputs.notices || [];\n\n  const fromDate = dateRange.from ? new Date(dateRange.from) : null;\n  const toDate = dateRange.to ? new Date(dateRange.to) : null;\n  const inRange = (d) => { if (!fromDate && !toDate) return true; const dt = d ? new Date(d) : null; if (!dt) return false; return (!fromDate || dt >= fromDate) && (!toDate || dt <= toDate); };\n\n  const result = {};\n  const include = (k) => metrics.includes('all') || metrics.includes(k);\n\n  if (include('clients')) {\n    result.totalClients = clients.length;\n    result.activeClients = clients.filter(c => { const s = (c.status || '').toLowerCase(); return s === 'active' || s === 'onboarding' || s === ''; }).length;\n  }\n  if (include('compliance')) {\n    const compFiltered = compliance.filter(c => inRange(c.filingDate || c.dueDate || c.date));\n    result.totalCompliance = compFiltered.length;\n    result.complianceFiled = compFiltered.filter(c => { const s = (c.status || '').toLowerCase(); return s === 'filed' || s === 'completed'; }).length;\n    result.compliancePending = compFiltered.length - result.complianceFiled;\n  }\n  if (include('invoices')) {\n    const invFiltered = invoices.filter(i => inRange(i.invoice_date || i.date));\n    result.totalInvoiced = invFiltered.reduce((s, i) => s + Number(i.total || i.amount || 0), 0);\n    result.invoiceCount = invFiltered.length;\n  }\n  if (include('notices')) {\n    const notFiltered = notices.filter(n => inRange(n.noticeDate || n.date));\n    result.totalNotices = notFiltered.length;\n    result.noticesResolved = notFiltered.filter(n => { const s = (n.status || '').toLowerCase(); return s === 'resolved' || s === 'closed'; }).length;\n    result.noticesOpen = notFiltered.filter(n => { const s = (n.status || '').toLowerCase(); return s === 'new' || s === 'open' || s === 'pending'; }).length;\n  }\n\n  const reportTitle = (config.title || 'Custom Report') + ' - ' + new Date().toISOString().slice(0, 10);\n  let csvContent = '';\n  if (fmt === 'csv') {\n    csvContent = 'Metric,Value\\n';\n    for (const [k, v] of Object.entries(result)) csvContent += k + ',' + v + '\\n';\n  }\n  return { result, reportTitle, format: fmt, csvContent, dateRange };\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Create Report File in Google Drive",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "title": "{{step_5['reportTitle']}}.{{step_5['format'] === 'csv' ? 'csv' : 'txt'}}",
+                      "file": "{{step_5['format'] === 'csv' ? step_5['csvContent'] : JSON.stringify(step_5['result'], null, 2)}}",
+                      "folder_id": ""
+                    },
+                    "pieceName": "@puchoaistudio/tool-google-drive",
+                    "actionName": "upload_gdrive_file",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "title": { "type": "MANUAL" },
+                      "file": { "type": "MANUAL" },
+                      "folder_id": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Return Report URL & Data",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "responseType": "json",
+                        "fields": {
+                          "success": true,
+                          "report_title": "{{step_5['reportTitle']}}",
+                          "format": "{{step_5['format']}}",
+                          "drive_file_id": "{{step_6['data']['id'] || ''}}",
+                          "report_data": "{{step_5['result']}}"
+                        },
+                        "respond": "stop"
+                      },
+                      "pieceName": "@puchoaistudio/tool-webhook",
+                      "actionName": "return_response",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "responseType": { "type": "MANUAL" },
+                        "fields": { "type": "MANUAL", "schema": {} },
+                        "respond": { "type": "MANUAL" }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": false },
+                        "continueOnFailure": { "value": false }
+                      }
+                    },
+                    "nextAction": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

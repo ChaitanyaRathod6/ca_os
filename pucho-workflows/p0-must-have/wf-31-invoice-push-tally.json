@@ -1,0 +1,204 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-31 Invoice Push to Tally",
+  "description": "Receives an invoice_id via webhook. Reads the invoice record from the invoices sheet (97546527). Formats it into a Tally-compatible voucher JSON (sales/purchase voucher format). Pushes the voucher to Tally using tallyconnection. Updates the invoices sheet with tally_voucher_no and status 'synced'. Returns the push result. HUMAN APPROVAL GATE: This workflow should be triggered only after the CA/Partner has reviewed and approved the invoice data. All invoice OCR extractions must be verified before pushing to Tally to avoid data corruption in the books of accounts.",
+  "tags": ["invoice", "tally", "sync", "gst", "accounting"],
+  "template": {
+    "displayName": "WF-31 Invoice Push to Tally",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Invoice Push to Tally Requested",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Invoice from Invoices Sheet",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "97546527",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['invoice_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Format Invoice as Tally Voucher JSON",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "invoiceRows": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.invoiceRows || [];\n  if (rows.length === 0) return { error: 'invoice_not_found' };\n  const inv = rows[0];\n  const isPurchase = (inv.vendor_gstin || '').length > 0;\n  const total = Number(inv.total) || 0;\n  const taxable = Number(inv.taxable_value) || 0;\n  const cgst = Number(inv.cgst) || 0;\n  const sgst = Number(inv.sgst) || 0;\n  const igst = Number(inv.igst) || 0;\n  const voucherDate = inv.invoice_date || new Date().toISOString().slice(0, 10);\n  const voucherType = isPurchase ? 'Purchase' : 'Sales';\n  const ledgerName = isPurchase ? (inv.vendor_name || 'Sundry Creditors') : (inv.client_name || 'Sundry Debtors');\n  const voucher = {\n    voucher_type: voucherType,\n    voucher_date: voucherDate,\n    voucher_number: inv.invoice_no || '',\n    reference: inv.invoice_no || '',\n    narration: (voucherType === 'Purchase' ? 'Purchase from ' : 'Sales to ') + (inv.vendor_name || inv.client_name || 'Party'),\n    ledgers: [\n      {\n        name: ledgerName,\n        amount: total,\n        is_deemed_positive: voucherType === 'Sales'\n      },\n      {\n        name: (taxable > 0 ? (isPurchase ? 'Purchases' : 'Sales') : 'Expenses'),\n        amount: taxable,\n        is_deemed_positive: voucherType === 'Purchase'\n      }\n    ],\n    gst_details: {\n      taxable_value: taxable,\n      cgst: cgst,\n      sgst: sgst,\n      igst: igst,\n      total_tax: cgst + sgst + igst,\n      vendor_gstin: inv.vendor_gstin || '',\n      place_of_supply: igst > 0 ? 'Other State' : 'Same State'\n    },\n    original_invoice: {\n      id: inv.id || '',\n      invoice_no: inv.invoice_no || '',\n      pdf_url: inv.pdf_url || ''\n    }\n  };\n  return { invoice: inv, voucher: voucher, voucherJson: JSON.stringify(voucher) };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Push Voucher to Tally",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "request_data": "{{step_2['voucherJson']}}",
+                "request_type": "voucher_create"
+              },
+              "pieceName": "@puchoaistudio/tallyconnection",
+              "actionName": "ask_tally_template",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "request_data": { "type": "MANUAL" },
+                "request_type": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Process Tally Response",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "tallyResponse": "{{step_3['data']}}",
+                  "invoice": "{{step_2['invoice']}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const resp = inputs.tallyResponse || {};\n  const inv = inputs.invoice || {};\n  const tallyVoucherNo = resp.voucher_number || resp.masterId || resp.id || '';\n  const success = !!(resp.success || resp.status === 'created' || tallyVoucherNo);\n  return {\n    invoice_id: inv.id || '',\n    tally_voucher_no: tallyVoucherNo,\n    status: success ? 'synced' : 'failed',\n    tally_response: resp,\n    success: success\n  };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Update Invoices Sheet with Tally Sync Status",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": "97546527",
+                    "columnName": "id",
+                    "searchValue": "{{step_4['invoice_id']}}",
+                    "values": {
+                      "tally_voucher_no": "{{step_4['tally_voucher_no']}}",
+                      "status": "{{step_4['status']}}",
+                      "synced_at": "{{step_2['invoice']['invoice_date'] || ''}}"
+                    }
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "update_row",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": { "type": "MANUAL" },
+                    "sheetId": { "type": "MANUAL" },
+                    "columnName": { "type": "MANUAL" },
+                    "searchValue": { "type": "MANUAL" },
+                    "values": {
+                      "type": "MANUAL",
+                      "schema": {
+                        "tally_voucher_no": { "type": "SHORT_TEXT", "required": false, "displayName": "Tally Voucher No", "defaultValue": "" },
+                        "status": { "type": "SHORT_TEXT", "required": false, "displayName": "Status", "defaultValue": "" },
+                        "synced_at": { "type": "SHORT_TEXT", "required": false, "displayName": "Synced At", "defaultValue": "" }
+                      }
+                    }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": true },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Return Tally Push Result",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "responseType": "json",
+                      "fields": {
+                        "success": "{{step_4['success']}}",
+                        "tally_voucher_no": "{{step_4['tally_voucher_no']}}",
+                        "status": "{{step_4['status']}}",
+                        "invoice_id": "{{step_4['invoice_id']}}"
+                      },
+                      "respond": "stop"
+                    },
+                    "pieceName": "@puchoaistudio/tool-webhook",
+                    "actionName": "return_response",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "responseType": { "type": "MANUAL" },
+                      "fields": { "type": "MANUAL", "schema": {} },
+                      "respond": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

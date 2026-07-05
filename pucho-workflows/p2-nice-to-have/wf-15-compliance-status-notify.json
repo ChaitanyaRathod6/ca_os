@@ -1,0 +1,236 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-15 Compliance Status Notify",
+  "description": "Triggered by new-or-updated-row on complianceItems sheet. When status changes, reads the associated client from clients sheet and sends WhatsApp notification about the status change. Logs to auditLog.",
+  "tags": [
+    "compliance",
+    "status",
+    "notify",
+    "client"
+  ],
+  "template": {
+    "displayName": "WF-15 Compliance Status Notify",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Compliance Item Status Changes",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-google-sheets",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "new-or-updated-row",
+        "input": {
+          "auth": "",
+          "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+          "sheetId": "397389916"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Find Related Client",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "columnName": "name",
+            "searchValue": "{{trigger['row']['client']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": {
+              "type": "MANUAL"
+            },
+            "sheetId": {
+              "type": "MANUAL"
+            },
+            "columnName": {
+              "type": "MANUAL"
+            },
+            "searchValue": {
+              "type": "MANUAL"
+            },
+            "limit": {
+              "type": "MANUAL"
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": true
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Extract Client Contact",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "clientRows": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.clientRows || [];\n  if (rows.length === 0) return { hasClient: false, clientName: '', clientPhone: '' };\n  const c = rows[0];\n  return { hasClient: true, clientName: c.name || c.clientName || 'Client', clientPhone: c.phone || c.ownerPhone || '' };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": false
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Send WhatsApp Status Notification",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "to": "{{step_2['clientPhone']}}",
+                "text": "Status update for *{{trigger['row']['returnType']}}*: \\u2014 CA Practice OS"
+              },
+              "pieceName": "@puchoaistudio/tool-whatsapp",
+              "actionName": "sendMessage",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "to": {
+                  "type": "MANUAL"
+                },
+                "text": {
+                  "type": "MANUAL"
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": false
+                },
+                "continueOnFailure": {
+                  "value": true
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Log Status Change to Audit",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "auditLog",
+                  "values": {
+                    "timestamp": "{{$now}}",
+                    "workflow_id": "WF-15",
+                    "action": "compliance_status_notify",
+                    "entity_type": "compliance",
+                    "entity_id": "{{trigger['row']['id']}}",
+                    "old_value": "",
+                    "new_value": "Status:{{trigger['row']['status']}}",
+                    "user": "system"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": {
+                    "type": "MANUAL"
+                  },
+                  "sheetId": {
+                    "type": "MANUAL"
+                  },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "timestamp": {
+                        "type": "SHORT_TEXT",
+                        "required": false,
+                        "displayName": "Timestamp",
+                        "defaultValue": ""
+                      },
+                      "workflow_id": {
+                        "type": "SHORT_TEXT",
+                        "required": false,
+                        "displayName": "Workflow ID",
+                        "defaultValue": ""
+                      },
+                      "action": {
+                        "type": "SHORT_TEXT",
+                        "required": false,
+                        "displayName": "Action",
+                        "defaultValue": ""
+                      },
+                      "entity_type": {
+                        "type": "SHORT_TEXT",
+                        "required": false,
+                        "displayName": "Entity Type",
+                        "defaultValue": ""
+                      },
+                      "entity_id": {
+                        "type": "SHORT_TEXT",
+                        "required": false,
+                        "displayName": "Entity ID",
+                        "defaultValue": ""
+                      },
+                      "old_value": {
+                        "type": "SHORT_TEXT",
+                        "required": false,
+                        "displayName": "Old Value",
+                        "defaultValue": ""
+                      },
+                      "new_value": {
+                        "type": "SHORT_TEXT",
+                        "required": false,
+                        "displayName": "New Value",
+                        "defaultValue": ""
+                      },
+                      "user": {
+                        "type": "SHORT_TEXT",
+                        "required": false,
+                        "displayName": "User",
+                        "defaultValue": ""
+                      }
+                    }
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": true
+                  }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

@@ -1,0 +1,51 @@
+id,client,clientId,docType,status,requestedDate,lastFollowUp,period,notes
+d1,Vikram Choudhury Associates,7,FSSAI License,Requested,2026-05-21,2026-05-27,Jun 2026,
+d2,Nidhi Jain LLP,30,Property Tax Receipt,Requested,2026-05-27,2026-06-02,Apr 2026,Urgent
+d3,Rashmi Das Services,34,Bank Statement,Requested,2026-05-25,2026-05-28,Q1 FY26-27,Followed up twice
+d4,Swati Mishra Corp,14,Foreign Inward Remittance,Requested,2026-05-23,2026-05-27,Q1 FY26-27,
+d5,Alok Kapoor Industries,39,Debtors Ledger,Requested,2026-06-02,2026-06-07,FY 25-26,Client acknowledged
+d6,Vivek Iyer Trading Co,12,Salary Register,Requested,2026-05-25,2026-05-26,May 2026,Urgent
+d7,Neha Patel Exporters,16,Inventory Ledger,Received,2026-05-26,2026-05-29,Jun 2026,
+d8,Rekha Malhotra Trading Co,29,Credit Card Stmt,Received,2026-05-20,2026-05-27,Jun 2026,
+d9,Naresh Bhatia Agencies,40,Toll Receipts,Requested,2026-05-21,2026-05-23,Apr 2026,Urgent
+d10,Preeti Naidu Industries,20,Bank Statement,Received,2026-06-05,2026-06-10,May 2026,
+d11,Madhu Sen Solutions,21,GSTR-2A JSON,Requested,2026-06-04,2026-06-07,May 2026,Urgent
+d12,Sanjay Pillai Consultants,43,Stock Summary,Received,2026-06-07,2026-06-09,Jun 2026,Followed up twice
+d13,Pradeep Pillai Services,24,Bank Statement,Requested,2026-05-30,2026-06-06,Q1 FY26-27,Partial received
+d14,Vivek Iyer Trading Co,12,Electricity Bill,Requested,2026-05-22,2026-05-28,May 2026,Client acknowledged
+d15,Pradeep Pillai Services,24,Purchase Invoices,Missing,2026-06-06,2026-06-08,Jun 2026,
+d16,Nitin Bhatia Trading Co,45,Cash Book,Requested,2026-05-25,2026-05-31,FY 25-26,Urgent
+d17,Mahesh Iyer & Sons,48,Purchase Invoices,Missing,2026-05-25,2026-05-31,Jun 2026,Client acknowledged
+d18,Pradeep Pillai Services,24,Shipping Bills,Missing,2026-05-24,2026-05-26,Q1 FY26-27,Client acknowledged
+d19,Sandeep Reddy & Co.,36,Salary Register,Received,2026-06-05,2026-06-08,May 2026,Urgent
+d20,Bhavna Thakur Distributors,38,Property Tax Receipt,Requested,2026-05-28,2026-06-01,FY 25-26,
+d21,Megha Yadav & Co.,35,Electricity Bill,Received,2026-05-29,2026-06-03,Apr 2026,Followed up twice
+d22,Rashmi Das Services,34,Stock Summary,Received,2026-06-09,2026-06-15,FY 25-26,Partial received
+d23,Sanjay Reddy & Sons,27,Salary Register,Received,2026-05-29,2026-05-31,FY 25-26,Urgent
+d24,Madhu Mehta Associates,47,Stock Summary,Requested,2026-06-05,2026-06-12,May 2026,
+d25,Shweta Mishra & Sons,50,Cash Book,Received,2026-05-21,2026-05-22,Q1 FY26-27,Followed up twice
+d26,Sudhir Mehta & Sons,37,Toll Receipts,Missing,2026-06-04,2026-06-06,Apr 2026,Partial received
+d27,Dinesh Iyer Industries,32,Fixed Asset Register,Requested,2026-05-27,2026-06-01,FY 25-26,Client acknowledged
+d28,Sandeep Reddy & Co.,36,Fuel Bills,Missing,2026-06-03,2026-06-05,FY 25-26,Client acknowledged
+d29,Anil Kohli Exporters,10,Salary Register,Missing,2026-06-02,2026-06-09,Jun 2026,Followed up twice
+d30,Sunil Joshi Agencies,17,Sales Invoices,Received,2026-05-30,2026-06-04,Q1 FY26-27,Followed up twice
+d31,Dinesh Nair Pvt Ltd,46,Sub-contractor Bills,Missing,2026-05-21,2026-05-23,Jun 2026,Urgent
+d32,Mahesh Nair Solutions,18,Sales Invoices,Received,2026-05-21,2026-05-28,FY 25-26,Client acknowledged
+d33,Pradeep Naidu Services,25,Import BOE,Requested,2026-06-06,2026-06-11,Q1 FY26-27,Urgent
+d34,Pradeep Pillai Services,24,Cash Book,Missing,2026-06-09,2026-06-14,Jun 2026,Client acknowledged
+d35,Madhu Joshi Agencies,41,Cash Book,Requested,2026-06-06,2026-06-07,Q1 FY26-27,Followed up twice
+d36,Vivek Iyer Trading Co,12,Toll Receipts,Missing,2026-05-30,2026-06-03,May 2026,Client acknowledged
+d37,Dinesh Nair Pvt Ltd,46,Electricity Bill,Received,2026-06-05,2026-06-11,May 2026,
+d38,Preeti Naidu Industries,20,Foreign Inward Remittance,Requested,2026-06-05,2026-06-09,FY 25-26,Urgent
+d39,Mahesh Iyer & Sons,48,Sub-contractor Bills,Requested,2026-06-03,2026-06-04,FY 25-26,Client acknowledged
+d40,Madhu Shetty Traders,9,Form 16,Missing,2026-05-24,2026-05-27,Q1 FY26-27,Urgent
+d41,Rohit Malhotra & Sons,1,Insurance Policy,Received,2026-05-27,2026-06-02,Apr 2026,Urgent
+d42,Sandeep Reddy & Co.,36,Import BOE,Requested,2026-05-29,2026-06-01,May 2026,Urgent
+d43,Madhu Joshi Agencies,41,Sales Invoices,Missing,2026-06-08,2026-06-10,Apr 2026,Partial received
+d44,Madhu Joshi Agencies,41,Insurance Policy,Received,2026-05-28,2026-06-04,Jun 2026,
+d45,Naresh Bhatia Agencies,40,Sub-contractor Bills,Missing,2026-05-21,2026-05-22,FY 25-26,
+d46,Ruchi Choudhury Exporters,2,Courier Receipts,Received,2026-06-01,2026-06-08,Q1 FY26-27,Followed up twice
+d47,Nitin Bhatia Trading Co,45,Export Invoices,Missing,2026-06-03,2026-06-07,May 2026,Partial received
+d48,Madhu Shetty Traders,9,Import BOE,Requested,2026-06-03,2026-06-09,May 2026,
+d49,Megha Yadav & Co.,35,Sub-contractor Bills,Received,2026-05-30,2026-06-06,Q1 FY26-27,Partial received
+d50,Ruchi Choudhury Exporters,2,Sub-contractor Bills,Missing,2026-05-23,2026-05-29,Jun 2026,Client acknowledged

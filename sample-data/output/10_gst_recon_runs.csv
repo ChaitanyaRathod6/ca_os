@@ -1,0 +1,51 @@
+id,client,period,itc_at_risk,matched_count,mismatched_count,status,run_date,gstr2b_count,books_count,duration_sec,triggered_by
+r1,Bhavna Pillai Trading Co,May 2026,16245,497,34,completed,2026-03-23,550,500,108,Neha
+r2,Anil Patel Exporters,Mar 2026,88573,494,78,in_progress,2026-04-05,585,503,54,Rahul
+r3,Alok Chauhan Trading Co,Q1 FY27,124004,326,37,completed,2026-03-14,371,329,101,Vikram
+r4,Bhavna Pillai Trading Co,Jun 2026,80778,248,62,failed,2026-04-03,319,256,54,Neha
+r5,Pradeep Pillai Services,Jun 2026,27468,381,5,failed,2026-05-20,404,384,69,Anjali
+r6,Neha Patel Exporters,Q1 FY27,84802,350,56,in_progress,2026-04-30,414,352,37,Vikram
+r7,Ritu Bhatia LLP,Q1 FY27,131442,232,69,failed,2026-04-19,309,239,44,Anjali
+r8,Alok Chauhan Trading Co,Apr 2026,34738,55,50,failed,2026-06-03,113,59,54,Neha
+r9,Rashmi Das Services,Jun 2026,73524,158,30,completed,2026-02-10,190,160,70,Priya
+r10,Pradeep Pillai Services,Q1 FY27,4755,98,63,completed,2026-03-15,178,105,77,Priya
+r11,Manohar Sharma Agencies,Jun 2026,146969,181,72,completed,2026-03-20,258,182,20,Amit
+r12,Ruchi Choudhury Exporters,Jun 2026,69610,355,9,completed,2026-03-09,376,361,92,Neha
+r13,Pradeep Naidu Services,Q1 FY27,100329,198,80,completed,2026-05-02,284,205,26,Vikram
+r14,Rashmi Das Services,Q1 FY27,16728,376,27,in_progress,2026-03-11,405,382,77,Vikram
+r15,Kunal Kohli Industries,Apr 2026,41177,436,50,completed,2026-04-02,495,438,95,Neha
+r16,Pradeep Pillai Services,Mar 2026,39629,415,42,completed,2026-02-27,471,421,109,Neha
+r17,Madhu Shetty Traders,Mar 2026,129384,341,30,completed,2026-04-17,386,349,69,Anjali
+r18,Ritu Bhatia LLP,Jun 2026,118277,50,21,completed,2026-03-14,75,51,9,Neha
+r19,Shweta Bhatia Industries,May 2026,149100,59,79,completed,2026-05-09,149,59,81,Amit
+r20,Manohar Sharma Agencies,Mar 2026,98598,489,11,completed,2026-03-07,517,490,27,Neha
+r21,Anil Kohli Exporters,Q1 FY27,147831,216,20,completed,2026-01-08,254,219,80,Priya
+r22,Bhavna Pillai Trading Co,Jun 2026,107234,200,9,failed,2026-06-08,222,209,27,Anjali
+r23,Alok Chauhan Trading Co,Jun 2026,129330,273,70,completed,2026-03-30,361,274,78,Rahul
+r24,Bhavna Pillai Trading Co,Mar 2026,149175,208,51,completed,2026-05-28,275,208,57,Anjali
+r25,Anil Patel Exporters,Apr 2026,125444,228,48,completed,2026-04-02,293,235,28,Rahul
+r26,Alok Chauhan Trading Co,Mar 2026,30134,93,64,failed,2026-04-11,171,94,35,Vikram
+r27,Rashmi Das Services,Mar 2026,74232,452,42,completed,2026-05-25,513,462,50,Rahul
+r28,Sanjay Reddy & Sons,Jun 2026,27481,240,53,in_progress,2026-05-05,301,246,46,Neha
+r29,Anil Patel Exporters,Jun 2026,49988,324,76,completed,2026-05-25,411,329,58,Amit
+r30,Pradeep Pillai Services,Apr 2026,9513,106,5,completed,2026-01-15,117,114,46,Amit
+r31,Sanjay Reddy & Sons,Jun 2026,88507,189,65,completed,2026-01-01,259,193,117,Rahul
+r32,Ruchi Choudhury Exporters,Jun 2026,94143,152,75,completed,2026-02-27,237,154,43,Anjali
+r33,Shweta Bhatia Industries,Mar 2026,2839,408,24,failed,2026-05-27,448,415,37,Vikram
+r34,Ruchi Choudhury Exporters,May 2026,48418,166,65,completed,2026-06-16,239,170,68,Anjali
+r35,Sanjay Reddy & Sons,Q1 FY27,64790,468,26,failed,2026-04-07,513,469,80,Priya
+r36,Sanjay Reddy & Sons,Q1 FY27,66432,459,42,completed,2026-03-11,516,464,32,Neha
+r37,Bhavna Pillai Trading Co,Q1 FY27,95822,330,11,completed,2026-02-03,350,340,13,Amit
+r38,Ritu Bhatia LLP,Apr 2026,21058,435,77,in_progress,2026-01-27,526,440,18,Amit
+r39,Bhavna Pillai Trading Co,Mar 2026,9799,380,41,completed,2026-06-18,437,381,103,Rahul
+r40,Neha Patel Exporters,Mar 2026,113438,179,23,in_progress,2026-04-18,221,185,86,Vikram
+r41,Alok Chauhan Trading Co,Q1 FY27,74997,60,38,failed,2026-05-22,102,63,49,Amit
+r42,Bhavna Pillai Trading Co,May 2026,131406,240,75,completed,2026-03-18,334,249,36,Anjali
+r43,Anil Kohli Exporters,Q1 FY27,67795,84,51,failed,2026-05-30,151,92,23,Vikram
+r44,Pradeep Pillai Services,Jun 2026,31819,420,24,completed,2026-03-28,458,426,113,Priya
+r45,Ritu Bhatia LLP,Q1 FY27,70071,245,17,in_progress,2026-06-08,273,246,69,Rahul
+r46,Rashmi Das Services,Q1 FY27,61398,374,39,failed,2026-05-06,432,375,63,Vikram
+r47,Sanjay Reddy & Sons,Mar 2026,112695,268,71,failed,2026-01-07,345,274,36,Neha
+r48,Rashmi Das Services,May 2026,77568,375,71,completed,2026-03-08,446,380,115,Anjali
+r49,Alok Chauhan Trading Co,Mar 2026,112062,310,64,completed,2026-02-22,380,314,115,Vikram
+r50,Anil Patel Exporters,Apr 2026,17851,448,5,failed,2026-03-11,453,448,31,Amit

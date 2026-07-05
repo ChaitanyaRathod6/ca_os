@@ -1,0 +1,104 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-14 Quarter-End Compliance Rush Alert",
+  "description": "Runs daily during the last 7 days of March, June, September, and December. Reads compliance items for quarter-end types, identifies unfiled items, and sends a priority WhatsApp alert to the partner with days remaining.",
+  "tags": ["compliance", "quarter-end", "rush", "whatsapp", "alert"],
+  "template": {
+    "displayName": "WF-14 Quarter-End Compliance Rush Alert",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Day at 10 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_day",
+        "input": {
+          "hour_of_the_day": 10,
+          "timezone": "Asia/Kolkata",
+          "run_on_weekends": false
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Compliance Items",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "397389916",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Check Quarter-End Window and Identify Unfiled",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "complianceRows": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.complianceRows || [];\n  const now = new Date();\n  const day = now.getDate();\n  const month = now.getMonth();\n  const year = now.getFullYear();\n\n  const quarterMonths = [2, 5, 8, 11];\n  const quarterNames = ['Mar', 'Jun', 'Sep', 'Dec'];\n  const idx = quarterMonths.indexOf(month);\n  if (idx === -1) return { inQuarterEnd: false, message: 'Not in quarter-end window.' };\n\n  const lastDay = new Date(year, month + 1, 0).getDate();\n  if (day < lastDay - 6) return { inQuarterEnd: false, message: 'Not in last 7 days of quarter-end month.' };\n\n  const quarterTypes = ['TDS', 'Advance Tax', 'GST CMP-08', 'GSTR-3B', 'ITR'];\n  const unfiled = rows.filter(r => {\n    const status = (r.status || '').toLowerCase();\n    if (status === 'filed' || status === 'completed') return false;\n    const rt = r.returnType || r.type || '';\n    return quarterTypes.some(qt => rt.toUpperCase().includes(qt.toUpperCase()));\n  });\n\n  const daysLeft = lastDay - day;\n  const quarterName = quarterNames[idx];\n\n  let alertMsg = `QUARTER-END ALERT - ${quarterName} ${year}\\n`;\n  alertMsg += `Days Left: ${daysLeft}\\n`;\n  alertMsg += `Unfiled Items: ${unfiled.length}\\n\\n`;\n  if (unfiled.length > 0) {\n    for (const item of unfiled.slice(0, 5)) {\n      alertMsg += `${item.client}: ${item.returnType || item.type} (Due: ${item.dueDate || 'N/A'})\\n`;\n    }\n    if (unfiled.length > 5) alertMsg += `... and ${unfiled.length - 5} more\\n`;\n  }\n\n  return { inQuarterEnd: true, quarterName, daysLeft, unfiledCount: unfiled.length, alertMsg, unfiled };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Send Quarter-End Rush WhatsApp",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "to": "919876543210",
+                "text": "{{step_2['alertMsg']}}"
+              },
+              "pieceName": "@puchoaistudio/tool-whatsapp",
+              "actionName": "sendMessage",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "to": { "type": "MANUAL" },
+                "text": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": null
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

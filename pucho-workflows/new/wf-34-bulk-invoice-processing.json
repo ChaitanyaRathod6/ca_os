@@ -1,0 +1,124 @@
+{
+  "created": 1782740841627,
+  "updated": 1782740841627,
+  "name": "WF-34 Bulk Invoice Processing",
+  "description": "Accepts invoice data via webhook. Loops through each invoice entry, parses and validates fields via CODE nodes, generates a batch summary, and returns a webhook response. Designed for platforms with only tool-webhook installed.",
+  "tags": ["invoice", "bulk", "processing", "automation"],
+  "template": {
+    "displayName": "WF-34 Bulk Invoice Processing",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Bulk Invoices Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "LOOP",
+        "displayName": "Loop Through Each Invoice",
+        "valid": true,
+        "skip": false,
+        "settings": { "items": "{{trigger['body']['pdf_urls']}}" },
+        "firstLoopAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Process Single Invoice",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "pdfUrl": "{{step_1[loopItem]}}",
+              "invoiceData": "{{trigger['body']['invoices_data']}}",
+              "loopIndex": "{{step_1['index']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const pdfUrl = inputs.pdfUrl || '';\n  const allData = inputs.invoiceData || [];\n  const idx = parseInt(inputs.loopIndex) || 0;\n  const entry = (allData[idx]) || {};\n  const clean = (v) => (v != null ? String(v).trim() : '');\n  const cleanNum = (v) => {\n    const n = parseFloat(String(v).replace(/[^0-9.]/g, ''));\n    return isNaN(n) ? 0 : n;\n  };\n  const id = 'BULK-' + Date.now() + '-' + idx;\n  return {\n    success: true,\n    id: id,\n    invoice_number: clean(entry.invoice_number),\n    invoice_date: clean(entry.invoice_date),\n    vendor_name: clean(entry.vendor_name),\n    customer_name: clean(entry.customer_name),\n    gst_number: clean(entry.gst_number),\n    subtotal: cleanNum(entry.subtotal),\n    tax: cleanNum(entry.tax),\n    total_amount: cleanNum(entry.total_amount),\n    currency: clean(entry.currency) || 'INR',\n    payment_terms: clean(entry.payment_terms),\n    pdf_url: pdfUrl,\n    status: 'pending'\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": true }
+            }
+          },
+          "nextAction": null
+        },
+        "nextAction": {
+          "name": "step_3",
+          "type": "CODE",
+          "displayName": "Generate Batch Processing Summary",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "loopResults": "{{step_1}}",
+              "pdfUrls": "{{trigger['body']['pdf_urls']}}",
+              "partnerPhone": "{{trigger['body']['partner_phone']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const results = inputs.loopResults || [];\n  var processed = 0;\n  var successful = 0;\n  var failed = 0;\n  var failedInvoices = [];\n  for (var i = 0; i < results.length; i++) {\n    var r = results[i];\n    processed = processed + 1;\n    if (r && r.id) {\n      successful = successful + 1;\n    } else {\n      failed = failed + 1;\n      failedInvoices.push({\n        index: i,\n        pdf_url: (r && r.pdf_url) || '',\n        error: (r && r.error) || 'unknown'\n      });\n    }\n  }\n  var total = (inputs.pdfUrls || []).length || processed;\n  var msg = '\\u2705 *BULK INVOICE PROCESSING COMPLETED*\\n\\nInvoices Processed: ' + total + '\\nSuccessful: ' + successful + '\\nFailed: ' + failed + '\\n\\n\\u2014 CA Practice OS';\n  return {\n    processed: total,\n    successful: successful,\n    failed: failed,\n    failedInvoices: failedInvoices,\n    message: msg,\n    partner_phone: inputs.partnerPhone || ''\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_4",
+            "type": "PIECE",
+            "displayName": "Return Processing Report",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "responseType": "json",
+                "body": {
+                  "success": true,
+                  "summary": {
+                    "processed": "{{step_3['processed']}}",
+                    "successful": "{{step_3['successful']}}",
+                    "failed": "{{step_3['failed']}}",
+                    "failedInvoices": "{{step_3['failedInvoices']}}"
+                  }
+                },
+                "fields": {
+                  "success": true,
+                  "summary": {
+                    "processed": "{{step_3['processed']}}",
+                    "successful": "{{step_3['successful']}}",
+                    "failed": "{{step_3['failed']}}",
+                    "failedInvoices": "{{step_3['failedInvoices']}}"
+                  }
+                },
+                "respond": "stop"
+              },
+              "pieceName": "@puchoaistudio/tool-webhook",
+              "actionName": "return_response",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "responseType": { "type": "MANUAL" },
+                "fields": { "type": "MANUAL", "schema": {} },
+                "respond": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": null
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

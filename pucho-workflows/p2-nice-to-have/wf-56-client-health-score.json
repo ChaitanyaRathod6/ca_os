@@ -1,0 +1,398 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-56 Client Health Score",
+  "description": "Runs on the 1st of every month at 9 AM IST. For each active client: reads complianceItems for filing rate, invoices for payment timeliness, notices for notice count, documents for responsiveness. Code computes weighted health score (0-100). Updates clients sheet with health_score. Sends WhatsApp to partner for clients below 50. HUMAN APPROVAL GATE: Review health scores before acting on them.",
+  "tags": [
+    "client",
+    "health",
+    "score",
+    "monthly",
+    "schedule"
+  ],
+  "template": {
+    "displayName": "WF-48 Client Health Score",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "1st of Every Month at 9 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_month",
+        "input": {
+          "day_of_the_month": 1,
+          "hour_of_the_day": 9,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Compliance Items",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "397389916",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": {
+              "type": "MANUAL"
+            },
+            "sheetId": {
+              "type": "MANUAL"
+            },
+            "limit": {
+              "type": "MANUAL"
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": true
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Invoices",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "97546527",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": {
+                "type": "MANUAL"
+              },
+              "sheetId": {
+                "type": "MANUAL"
+              },
+              "limit": {
+                "type": "MANUAL"
+              }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": true
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Read Notices",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "664138993",
+                "limit": 500
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": {
+                  "type": "MANUAL"
+                },
+                "sheetId": {
+                  "type": "MANUAL"
+                },
+                "limit": {
+                  "type": "MANUAL"
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": true
+                },
+                "continueOnFailure": {
+                  "value": false
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Read Documents",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "1432980608",
+                  "limit": 500
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "get_all_rows",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": {
+                    "type": "MANUAL"
+                  },
+                  "sheetId": {
+                    "type": "MANUAL"
+                  },
+                  "limit": {
+                    "type": "MANUAL"
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": true
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Read Clients",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": "501268765",
+                    "limit": 1000
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "get_all_rows",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": {
+                      "type": "MANUAL"
+                    },
+                    "sheetId": {
+                      "type": "MANUAL"
+                    },
+                    "limit": {
+                      "type": "MANUAL"
+                    }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": {
+                      "value": true
+                    },
+                    "continueOnFailure": {
+                      "value": false
+                    }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "CODE",
+                  "displayName": "Prepare Client List for Scoring",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "clients": "{{step_5[\"data\"]}}"
+                    },
+                    "sourceCode": {
+                      "code": "export const code = async (inputs) => {\n  const clients = inputs.clients || [];\n  const active = clients.filter(c => c.status !== \"inactive\" && c.status !== \"closed\");\n  return { activeClients: active, clientCount: active.length };\n};",
+                      "packageJson": "{}"
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": {
+                        "value": false
+                      },
+                      "continueOnFailure": {
+                        "value": false
+                      }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "LOOP",
+                    "displayName": "Loop Through Active Clients",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "items": "{{step_6[\"activeClients\"]}}"
+                    },
+                    "firstLoopAction": {
+                      "name": "step_7a",
+                      "type": "CODE",
+                      "displayName": "Compute Health Score",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "input": {
+                          "complianceItems": "{{step_1[\"data\"]}}",
+                          "invoices": "{{step_2[\"data\"]}}",
+                          "notices": "{{step_3[\"data\"]}}",
+                          "documents": "{{step_4[\"data\"]}}",
+                          "client": "{{step_7[loopItem]}}"
+                        },
+                        "sourceCode": {
+                          "code": "export const code = async (inputs) => {\n  const ci = inputs.complianceItems || [];\n  const invoices = inputs.invoices || [];\n  const notices = inputs.notices || [];\n  const docs = inputs.documents || [];\n  const clientId = (inputs.client.id || inputs.client.clientId || \"\").toString();\n  const filingTotal = ci.filter(r => (r.client_id || \"\").toString() === clientId).length;\n  const filingDone = ci.filter(r => (r.client_id || \"\").toString() === clientId && (r.status === \"filed\" || r.status === \"Filed\")).length;\n  const filingRate = filingTotal > 0 ? (filingDone / filingTotal) * 100 : 100;\n  const invTotal = invoices.filter(r => (r.client_id || \"\").toString() === clientId).length;\n  const invPaid = invoices.filter(r => (r.client_id || \"\").toString() === clientId && (r.status === \"paid\" || r.status === \"Paid\")).length;\n  const paymentRate = invTotal > 0 ? (invPaid / invTotal) * 100 : 100;\n  const noticeTotal = notices.filter(r => (r.client_id || \"\").toString() === clientId).length;\n  const noticeResolved = notices.filter(r => (r.client_id || \"\").toString() === clientId && (r.status === \"responded\" || r.status === \"resolved\")).length;\n  const noticeScore = noticeTotal > 0 ? (noticeResolved / noticeTotal) * 100 : 100;\n  const docTotal = docs.filter(r => (r.client_id || r.client || \"\").toString() === clientId).length;\n  const docDone = docs.filter(r => { const rid = (r.client_id || r.client || \"\").toString(); return rid === clientId && (r.status === \"completed\" || r.status === \"received\"); }).length;\n  const docScore = docTotal > 0 ? (docDone / docTotal) * 100 : 100;\n  const health = Math.round(filingRate * 0.3 + paymentRate * 0.25 + noticeScore * 0.2 + docScore * 0.15 + (100 - noticeTotal * 2));\n  const score = Math.max(0, Math.min(100, health));\n  return { client_id: clientId, client_name: inputs.client.name || inputs.client.clientName || \"Unknown\", filing_rate: filingRate.toFixed(0), payment_rate: paymentRate.toFixed(0), notice_score: noticeScore.toFixed(0), doc_score: docScore.toFixed(0), health_score: score };\n};",
+                          "packageJson": "{}"
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": {
+                          "retryOnFailure": {
+                            "value": false
+                          },
+                          "continueOnFailure": {
+                            "value": false
+                          }
+                        }
+                      },
+                      "nextAction": {
+                        "name": "step_7b",
+                        "type": "PIECE",
+                        "displayName": "Update Client Health Score",
+                        "valid": true,
+                        "skip": false,
+                        "settings": {
+                          "input": {
+                            "auth": "",
+                            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                            "sheetId": "501268765",
+                            "columnName": "id",
+                            "searchValue": "{{step_7a[\"client_id\"]}}",
+                            "values": {
+                              "health_score": "{{step_7a[\"health_score\"]}}"
+                            }
+                          },
+                          "pieceName": "@puchoaistudio/tool-google-sheets",
+                          "actionName": "update_row",
+                          "pieceVersion": "^2.0.0",
+                          "propertySettings": {
+                            "spreadsheetId": {
+                              "type": "MANUAL"
+                            },
+                            "sheetId": {
+                              "type": "MANUAL"
+                            },
+                            "columnName": {
+                              "type": "MANUAL"
+                            },
+                            "searchValue": {
+                              "type": "MANUAL"
+                            },
+                            "values": {
+                              "type": "MANUAL",
+                              "schema": {}
+                            }
+                          },
+                          "sampleData": {},
+                          "errorHandlingOptions": {
+                            "retryOnFailure": {
+                              "value": true
+                            },
+                            "continueOnFailure": {
+                              "value": false
+                            }
+                          }
+                        },
+                        "nextAction": null
+                      }
+                    },
+                    "nextAction": {
+                      "name": "step_8",
+                      "type": "CODE",
+                      "displayName": "Generate Health Summary",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "input": {
+                          "loopResults": "{{step_7}}"
+                        },
+                        "sourceCode": {
+                          "code": "export const code = async (inputs) => {\n  const results = inputs.loopResults || [];\n  const below50 = results.filter(r => r.health_score < 50);\n  let msg = \"\\u{1F3E5} *MONTHLY CLIENT HEALTH SCORES*\\n\\n\";\n  const emojis = [];\n  for (const r of results.slice(0, 10)) {\n    const e = r.health_score >= 80 ? \"\\u{1F7E2}\" : r.health_score >= 60 ? \"\\u{1F7E1}\" : r.health_score >= 40 ? \"\\u{1F7E0}\" : \"\\u{1F534}\";\n    msg += e + \" \" + r.client_name + \": \" + r.health_score + \"/100\\n\";\n  }\n  if (results.length > 10) msg += \"... and \" + (results.length - 10) + \" more\\n\";\n  if (below50.length > 0) {\n    msg += \"\\n\\u{26A0}\\uFE0F *CRITICAL - Below 50* (\" + below50.length + \"):\\n\";\n    for (const r of below50) msg += \"\\u{1F534} \" + r.client_name + \": \" + r.health_score + \"\\n\";\n  }\n  msg += \"\\n\\u2014 CA Practice OS\";\n  return { results, below50, belowCount: below50.length, message: msg, partnerPhone: \"919876543210\" };\n};",
+                          "packageJson": "{}"
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": {
+                          "retryOnFailure": {
+                            "value": false
+                          },
+                          "continueOnFailure": {
+                            "value": false
+                          }
+                        }
+                      },
+                      "nextAction": {
+                        "name": "step_9",
+                        "type": "PIECE",
+                        "displayName": "Send WhatsApp Health Summary",
+                        "valid": true,
+                        "skip": false,
+                        "settings": {
+                          "input": {
+                            "auth": "",
+                            "to": "{{step_8[\"partnerPhone\"]}}",
+                            "text": "{{step_8[\"message\"]}}"
+                          },
+                          "pieceName": "@puchoaistudio/tool-whatsapp",
+                          "actionName": "sendMessage",
+                          "pieceVersion": "^2.0.0",
+                          "propertySettings": {
+                            "to": {
+                              "type": "MANUAL"
+                            },
+                            "text": {
+                              "type": "MANUAL"
+                            }
+                          },
+                          "sampleData": {},
+                          "errorHandlingOptions": {
+                            "retryOnFailure": {
+                              "value": false
+                            },
+                            "continueOnFailure": {
+                              "value": true
+                            }
+                          }
+                        },
+                        "nextAction": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

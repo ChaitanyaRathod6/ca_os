@@ -1,0 +1,207 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-06 Client Profile Update",
+  "description": "Receives client_id and updated fields via webhook. Finds the client row in clients sheet (501268765), updates it with new values. Logs old/new values to auditLog. Returns success response.",
+  "tags": ["client", "profile", "update", "webhook"],
+  "template": {
+    "displayName": "WF-06 Client Profile Update",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Client Profile Update Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Find Client by ID",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['client_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Prepare Update Values",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "existingRow": "{{step_1['data']}}",
+              "body": "{{trigger['body']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.existingRow || [];\n  const body = inputs.body || {};\n  if (rows.length === 0) return { found: false, error: 'client_not_found' };\n  const existing = rows[0];\n  const updates = {};\n  const oldValues = {};\n  const fields = ['name', 'type', 'phone', 'email', 'address', 'gstin', 'pan', 'status', 'last_active'];\n  for (const f of fields) {\n    if (body[f] !== undefined) {\n      updates[f] = body[f];\n      oldValues[f] = existing[f] || '';\n    }\n  }\n  if (Object.keys(updates).length === 0) return { found: true, noChanges: true };\n  return { found: true, noChanges: false, updates, oldValues, client_id: body.client_id || '', existing };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Update Client Row",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "501268765",
+                "columnName": "id",
+                "searchValue": "{{trigger['body']['client_id']}}",
+                "values": "{{step_2['updates']}}"
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "update_row",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "columnName": { "type": "MANUAL" },
+                "searchValue": { "type": "MANUAL" },
+                "values": {
+                  "type": "MANUAL",
+                  "schema": {
+                    "name": { "type": "SHORT_TEXT", "required": false, "displayName": "Name", "defaultValue": "" },
+                    "type": { "type": "SHORT_TEXT", "required": false, "displayName": "Type", "defaultValue": "" },
+                    "phone": { "type": "SHORT_TEXT", "required": false, "displayName": "Phone", "defaultValue": "" },
+                    "email": { "type": "SHORT_TEXT", "required": false, "displayName": "Email", "defaultValue": "" },
+                    "address": { "type": "SHORT_TEXT", "required": false, "displayName": "Address", "defaultValue": "" },
+                    "gstin": { "type": "SHORT_TEXT", "required": false, "displayName": "GSTIN", "defaultValue": "" },
+                    "pan": { "type": "SHORT_TEXT", "required": false, "displayName": "PAN", "defaultValue": "" },
+                    "status": { "type": "SHORT_TEXT", "required": false, "displayName": "Status", "defaultValue": "" },
+                    "last_active": { "type": "SHORT_TEXT", "required": false, "displayName": "Last Active", "defaultValue": "" }
+                  }
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Log to Audit Sheet",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "auditLog",
+                  "values": {
+                    "timestamp": "{{$now}}",
+                    "workflow_id": "WF-06",
+                    "action": "client_profile_update",
+                    "entity_type": "client",
+                    "entity_id": "{{trigger['body']['client_id']}}",
+                    "old_value": "{{step_2['oldValues']}}",
+                    "new_value": "{{step_2['updates']}}",
+                    "user": "system"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "timestamp": { "type": "SHORT_TEXT", "required": false, "displayName": "Timestamp", "defaultValue": "" },
+                      "workflow_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Workflow ID", "defaultValue": "" },
+                      "action": { "type": "SHORT_TEXT", "required": false, "displayName": "Action", "defaultValue": "" },
+                      "entity_type": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity Type", "defaultValue": "" },
+                      "entity_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity ID", "defaultValue": "" },
+                      "old_value": { "type": "SHORT_TEXT", "required": false, "displayName": "Old Value", "defaultValue": "" },
+                      "new_value": { "type": "SHORT_TEXT", "required": false, "displayName": "New Value", "defaultValue": "" },
+                      "user": { "type": "SHORT_TEXT", "required": false, "displayName": "User", "defaultValue": "" }
+                    }
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Return Success Response",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "client_id": "{{trigger['body']['client_id']}}",
+                      "message": "Client profile updated successfully"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

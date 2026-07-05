@@ -1,0 +1,297 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-39 Regulatory Change Detection",
+  "description": "Runs every day at 7 AM IST. Scrapes the GST portal (https://www.gst.gov.in/newsandupdates/) and Income Tax portal (https://incometaxindia.gov.in/Pages/latest-news.aspx) using scrape-fusion with Markdown extraction. LLM analyzes scraped content for new notifications, circulars, or amendments. Compares with existing records in regulatoryUpdates sheet (672189500) to avoid duplicates. Inserts new regulatory updates and sends a WhatsApp summary to the partner.",
+  "tags": ["regulatory", "gst", "income-tax", "scraping", "compliance"],
+  "template": {
+    "displayName": "WF-39 Regulatory Change Detection",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Day at 7 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_day",
+        "input": {
+          "hour_of_the_day": 7,
+          "timezone": "Asia/Kolkata",
+          "run_on_weekends": true
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Scrape GST Portal News & Updates",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "url": "https://www.gst.gov.in/newsandupdates/",
+            "format": "markdown"
+          },
+          "pieceName": "@puchoaistudio/scrape-fusion",
+          "actionName": "single_page_scraping",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "url": { "type": "MANUAL" },
+            "format": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Scrape Income Tax Portal Latest News",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "url": "https://incometaxindia.gov.in/Pages/latest-news.aspx",
+              "format": "markdown"
+            },
+            "pieceName": "@puchoaistudio/scrape-fusion",
+            "actionName": "single_page_scraping",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "url": { "type": "MANUAL" },
+              "format": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Analyze Scraped Content for Updates",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "Analyze the following scraped content from Indian tax portals (GST and Income Tax). Identify any new:\n1. Notifications\n2. Circulars\n3. Amendments\n4. Press releases\n5. Due date extensions\n6. New compliance requirements\n\nGST Portal Content:\n{{step_1['data']['response']}}\n\nIncome Tax Portal Content:\n{{step_2['data']['response']}}\n\nFor each update found, return a JSON array with this structure:\n[\n  {\n    \"title\": \"Short title\",\n    \"source\": \"GST\" or \"IT\",\n    \"date\": \"YYYY-MM-DD\",\n    \"type\": \"Notification|Circular|Amendment|Press Release|Due Date Extension|New Requirement\",\n    \"summary\": \"2-4 line summary of the change\",\n    \"reference_number\": \"official reference if any\",\n    \"affected_sections\": \"comma-separated\",\n    \"affected_client_types\": \"comma-separated (e.g. All, MSME, Exporters, Individuals, Companies)\",\n    \"urgency\": \"High|Medium|Low\"\n  }\n]\n\nIf no new updates found, return an empty array []. Return ONLY valid JSON array.",
+                "temperature": 0.3,
+                "maxTokens": "2000"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Parse LLM Response & Prepare Updates",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "llmOutput": "{{step_3['data']['response']}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const t = inputs.llmOutput || '';\n  const m = t.match(/\\[[\\s\\S]*\\]/);\n  let updates = [];\n  try { updates = JSON.parse(m ? m[0] : t); } catch (e) {\n    return { updates: [], error: 'parse_failed', raw: t.substring(0, 300) };\n  }\n  if (!Array.isArray(updates)) updates = [];\n  const now = new Date().toISOString();\n  const processed = updates.map(u => ({\n    id: 'REG-' + Date.now() + '-' + Math.floor(Math.random() * 10000),\n    title: u.title || 'Untitled Update',\n    source: u.source || 'Unknown',\n    date: u.date || now.slice(0, 10),\n    type: u.type || 'Notification',\n    summary: u.summary || '',\n    reference_number: u.reference_number || '',\n    affected_sections: u.affected_sections || '',\n    affected_client_types: u.affected_client_types || 'All',\n    urgency: u.urgency || 'Medium',\n    status: 'new',\n    detected_at: now,\n    last_broadcast: ''\n  }));\n  return { updates: processed, count: processed.length };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Read Existing Regulatory Updates",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": "672189500",
+                    "limit": 1000
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "get_all_rows",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": { "type": "MANUAL" },
+                    "sheetId": { "type": "MANUAL" },
+                    "limit": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": true },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "CODE",
+                  "displayName": "Deduplicate Against Existing Updates",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "newUpdates": "{{step_4['updates']}}",
+                      "existingUpdates": "{{step_5['data']}}"
+                    },
+                    "sourceCode": {
+                      "code": "export const code = async (inputs) => {\n  const newList = inputs.newUpdates || [];\n  const existing = inputs.existingUpdates || [];\n  const existingTitles = new Set();\n  for (const e of existing) {\n    const t = (e.title || '').toLowerCase().trim();\n    if (t) existingTitles.add(t);\n    const r = (e.reference_number || '').toLowerCase().trim();\n    if (r) existingTitles.add(r);\n  }\n  const unique = [];\n  for (const n of newList) {\n    const nt = (n.title || '').toLowerCase().trim();\n    const nr = (n.reference_number || '').toLowerCase().trim();\n    if (!existingTitles.has(nt) && !existingTitles.has(nr)) {\n      unique.push(n);\n    }\n  }\n  return { uniqueUpdates: unique, newCount: newList.length, uniqueCount: unique.length, duplicatesSkipped: newList.length - unique.length };\n};",
+                      "packageJson": "{}"
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "CODE",
+                    "displayName": "Prepare WhatsApp Summary",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "dedupResult": "{{step_6}}"
+                      },
+                      "sourceCode": {
+                        "code": "export const code = async (inputs) => {\n  const d = inputs.dedupResult || {};\n  const updates = d.uniqueUpdates || [];\n  if (updates.length === 0) {\n    return { hasNew: false, message: '', count: 0, updates: [] };\n  }\n  let msg = '\\uD83D\\uDCDC *NEW REGULATORY UPDATES (' + updates.length + ')*\\n\\n';\n  for (let i = 0; i < Math.min(updates.length, 5); i++) {\n    const u = updates[i];\n    msg += (i + 1) + '. [' + u.source + '] ' + u.title + '\\n';\n    msg += '   Type: ' + u.type + ' | Urgency: ' + u.urgency + '\\n';\n    msg += '   ' + (u.summary || '').substring(0, 100) + '\\n\\n';\n  }\n  if (updates.length > 5) msg += '...and ' + (updates.length - 5) + ' more updates.\\n';\n  msg += '\\n\\uD83D\\uDD0D Review all in CA Practice OS > Regulatory Updates';\n  return { hasNew: true, message: msg, count: updates.length, updates: updates };\n};",
+                        "packageJson": "{}"
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": false },
+                        "continueOnFailure": { "value": false }
+                      }
+                    },
+                    "nextAction": {
+                      "name": "step_8",
+                      "type": "LOOP",
+                      "displayName": "Loop Through New Updates to Insert",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "items": "{{step_7['updates']}}"
+                      },
+                      "firstLoopAction": {
+                        "name": "step_8a",
+                        "type": "PIECE",
+                        "displayName": "Insert Update into Regulatory Updates Sheet",
+                        "valid": true,
+                        "skip": false,
+                        "settings": {
+                          "input": {
+                            "auth": "",
+                            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                            "sheetId": "672189500",
+                            "values": {
+                              "id": "{{step_8[loopItem]['id']}}",
+                              "title": "{{step_8[loopItem]['title']}}",
+                              "source": "{{step_8[loopItem]['source']}}",
+                              "date": "{{step_8[loopItem]['date']}}",
+                              "type": "{{step_8[loopItem]['type']}}",
+                              "summary": "{{step_8[loopItem]['summary']}}",
+                              "reference_number": "{{step_8[loopItem]['reference_number']}}",
+                              "affected_sections": "{{step_8[loopItem]['affected_sections']}}",
+                              "affected_client_types": "{{step_8[loopItem]['affected_client_types']}}",
+                              "urgency": "{{step_8[loopItem]['urgency']}}",
+                              "status": "new",
+                              "last_broadcast": ""
+                            }
+                          },
+                          "pieceName": "@puchoaistudio/tool-google-sheets",
+                          "actionName": "insert_row",
+                          "pieceVersion": "^2.0.0",
+                          "propertySettings": {
+                            "spreadsheetId": { "type": "MANUAL" },
+                            "sheetId": { "type": "MANUAL" },
+                            "values": {
+                              "type": "MANUAL",
+                              "schema": {
+                                "id": { "type": "SHORT_TEXT", "required": false, "displayName": "ID", "defaultValue": "" },
+                                "title": { "type": "SHORT_TEXT", "required": false, "displayName": "Title", "defaultValue": "" },
+                                "source": { "type": "SHORT_TEXT", "required": false, "displayName": "Source", "defaultValue": "" },
+                                "date": { "type": "SHORT_TEXT", "required": false, "displayName": "Date", "defaultValue": "" },
+                                "type": { "type": "SHORT_TEXT", "required": false, "displayName": "Type", "defaultValue": "" },
+                                "summary": { "type": "SHORT_TEXT", "required": false, "displayName": "Summary", "defaultValue": "" },
+                                "reference_number": { "type": "SHORT_TEXT", "required": false, "displayName": "Reference", "defaultValue": "" },
+                                "affected_sections": { "type": "SHORT_TEXT", "required": false, "displayName": "Sections", "defaultValue": "" },
+                                "affected_client_types": { "type": "SHORT_TEXT", "required": false, "displayName": "Client Types", "defaultValue": "" },
+                                "urgency": { "type": "SHORT_TEXT", "required": false, "displayName": "Urgency", "defaultValue": "" },
+                                "status": { "type": "SHORT_TEXT", "required": false, "displayName": "Status", "defaultValue": "" },
+                                "last_broadcast": { "type": "SHORT_TEXT", "required": false, "displayName": "Last Broadcast", "defaultValue": "" }
+                              }
+                            }
+                          },
+                          "sampleData": {},
+                          "errorHandlingOptions": {
+                            "retryOnFailure": { "value": true },
+                            "continueOnFailure": { "value": false }
+                          }
+                        },
+                        "nextAction": null
+                      },
+                      "nextAction": {
+                        "name": "step_9",
+                        "type": "PIECE",
+                        "displayName": "Send WhatsApp Summary to Partner",
+                        "valid": true,
+                        "skip": false,
+                        "settings": {
+                          "input": {
+                            "auth": "",
+                            "to": "91{{trigger['body']['partner_phone'] || '9876543210'}}",
+                            "text": "{{step_7['message']}}"
+                          },
+                          "pieceName": "@puchoaistudio/tool-whatsapp",
+                          "actionName": "sendMessage",
+                          "pieceVersion": "^2.0.0",
+                          "propertySettings": {
+                            "to": { "type": "MANUAL" },
+                            "text": { "type": "MANUAL" }
+                          },
+                          "sampleData": {},
+                          "errorHandlingOptions": {
+                            "retryOnFailure": { "value": false },
+                            "continueOnFailure": { "value": true }
+                          }
+                        },
+                        "nextAction": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

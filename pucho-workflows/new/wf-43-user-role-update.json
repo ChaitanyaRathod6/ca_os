@@ -1,0 +1,151 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-43 User Role Update",
+  "description": "Receives staffEmail, role, permissions via webhook. Insert_row to staff sheet (1419389854). Logs to auditLog. Returns success response.",
+  "tags": ["user", "role", "staff", "sync", "webhook"],
+  "template": {
+    "displayName": "WF-43 User Role Update",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Staff Role Update Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "CODE",
+        "displayName": "Validate and Prepare Staff Entry",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "body": "{{trigger['body']}}"
+          },
+          "sourceCode": {
+            "code": "export const code = async (inputs) => {\n  const b = inputs.body || {};\n  const email = (b.staffEmail || '').trim();\n  if (!email) return { valid: false, error: 'staffEmail is required' };\n  const role = b.role || 'staff';\n  const permissions = b.permissions || '';\n  const now = new Date().toISOString();\n  return { valid: true, email, role, permissions, addedAt: now, updatedAt: now };\n};",
+            "packageJson": "{}"
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Insert Staff Row to Sheet",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "1419389854",
+              "as_string": false,
+              "first_row_headers": true,
+              "values": {
+                "email": "{{step_1['email']}}",
+                "role": "{{step_1['role']}}",
+                "permissions": "{{step_1['permissions']}}",
+                "addedAt": "{{step_1['addedAt']}}",
+                "updatedAt": "{{step_1['updatedAt']}}"
+              }
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "insert_row",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "values": { "type": "MANUAL", "schema": {} }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Log to Audit Log",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "1475005181",
+                "as_string": false,
+                "first_row_headers": true,
+                "values": {
+                  "timestamp": "{{$now}}",
+                  "workflow_id": "WF-43",
+                  "action": "staff_role_update",
+                  "entity_type": "staff",
+                  "entity_id": "{{step_1['email']}}",
+                  "old_value": "",
+                  "new_value": "Role:{{step_1['role']}},Permissions:{{step_1['permissions']}}",
+                  "user": "system"
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "insert_row",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "values": { "type": "MANUAL", "schema": {} }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Return Success Response",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "fields": "{\"success\":true,\"message\":\"Staff {{step_1['email']}} updated as {{step_1['role']}}\",\"email\":\"{{step_1['email']}}\",\"role\":\"{{step_1['role']}}\"}",
+                  "respond": "stop"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL" },
+                  "respond": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

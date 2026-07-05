@@ -1,0 +1,162 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-02 Firm Billing Status Monitor",
+  "description": "Runs every Monday at 9 AM IST. Reads firm billing and client data, computes billing stats (invoiced, collected, outstanding by client), and sends a WhatsApp summary to the partner phone from firm settings.",
+  "tags": ["billing", "weekly", "whatsapp", "monitor"],
+  "template": {
+    "displayName": "WF-02 Firm Billing Status Monitor",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Monday at 9 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_week",
+        "input": {
+          "day_of_the_week": 1,
+          "hour_of_the_day": 9,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Firm Billing Sheet",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "110651398",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Clients Sheet",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "501268765",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Read Firm Settings",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "1952093758",
+                "limit": 10
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "limit": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Compute Billing Stats & Format Message",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "billingRows": "{{step_1['data']}}",
+                  "clientRows": "{{step_2['data']}}",
+                  "firmSettings": "{{step_3['data']}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const billing = inputs.billingRows || [];\n  const clients = inputs.clientRows || [];\n  const settings = (inputs.firmSettings && inputs.firmSettings[0]) || {};\n  const partnerPhone = settings.ownerPhone || settings.phone || '919876543210';\n  const firmName = settings.firmName || 'CA Practice';\n\n  const clientMap = {};\n  for (const c of clients) {\n    clientMap[c.name || c.client || c.id || ''] = c;\n  }\n\n  const clientBilling = {};\n  let totalInvoiced = 0, totalCollected = 0, totalOutstanding = 0;\n\n  for (const b of billing) {\n    const name = b.client || b.clientName || 'Unknown';\n    const invoiced = Number(b.totalInvoice || b.amount || b.invoiced || 0);\n    const collected = Number(b.totalCollected || b.collected || 0);\n    const outstanding = invoiced - collected;\n\n    totalInvoiced += invoiced;\n    totalCollected += collected;\n    totalOutstanding += outstanding;\n\n    if (!clientBilling[name]) clientBilling[name] = { invoiced: 0, collected: 0, outstanding: 0 };\n    clientBilling[name].invoiced += invoiced;\n    clientBilling[name].collected += collected;\n    clientBilling[name].outstanding += outstanding;\n  }\n\n  const collectionRate = totalInvoiced > 0 ? Math.round((totalCollected / totalInvoiced) * 100) : 0;\n\n  const sorted = Object.entries(clientBilling).sort((a, b) => b[1].outstanding - a[1].outstanding);\n  const topOutstanding = sorted.filter(([_, v]) => v.outstanding > 0).slice(0, 5);\n\n  let message = `\\u{1F4B0} *Weekly Billing Status - ${firmName}*\\n`;\n  message += `\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\n`;\n  message += `\\u{1F4B5} Total Invoiced: \\u20B9${totalInvoiced.toLocaleString('en-IN')}\\n`;\n  message += `\\u2705 Total Collected: \\u20B9${totalCollected.toLocaleString('en-IN')}\\n`;\n  message += `\\u{1F534} Total Outstanding: \\u20B9${totalOutstanding.toLocaleString('en-IN')}\\n`;\n  message += `\\u{1F4CA} Collection Rate: ${collectionRate}%\\n\\n`;\n\n  if (topOutstanding.length > 0) {\n    message += `\\u{1F4CB} *Top Outstanding Clients:*\\n`;\n    for (const [name, stats] of topOutstanding) {\n      message += `  \\u2022 ${name}: \\u20B9${stats.outstanding.toLocaleString('en-IN')}\\n`;\n    }\n  }\n\n  return { partnerPhone, message };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp Billing Summary to Partner",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "{{step_4['partnerPhone']}}",
+                    "text": "{{step_4['message']}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": { "type": "MANUAL" },
+                    "text": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

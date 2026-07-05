@@ -1,0 +1,51 @@
+document_id,action,timestamp,channel,message,response
+d14,whatsapp_sent,2026-06-06 09:30:00,WhatsApp,Follow-up on pending documents,will send by evening
+d7,email_sent,2026-06-10 03:30:00,Email,Friendly nudge to upload files,will send by evening
+d4,whatsapp_sent,2026-06-13 10:30:00,WhatsApp,Documents still awaited,ok will share
+d15,email_sent,2026-06-13 10:30:00,Email,Follow-up on pending documents,
+d20,email_sent,2026-06-18 08:30:00,Email,Documents still awaited,ok will share
+d14,whatsapp_failed,2026-06-19 08:30:00,WhatsApp,Gentle reminder to share documents,will send by evening
+d12,email_sent,2026-06-04 03:30:00,Email,Gentle reminder to share documents,will send by evening
+d5,reminder,2026-06-21 08:30:00,Phone,Follow-up on pending documents,will send by evening
+d12,call_made,2026-06-19 11:30:00,Phone,Documents still awaited,
+d20,escalated_to_partner,2026-06-13 10:30:00,Phone,Follow-up on pending documents,no response
+d17,whatsapp_sent,2026-06-08 03:30:00,WhatsApp,Follow-up on pending documents,will send by evening
+d2,whatsapp_failed,2026-06-23 08:30:00,WhatsApp,Gentle reminder to share documents,
+d6,whatsapp_failed,2026-06-19 08:30:00,WhatsApp,Follow-up on pending documents,on it
+d8,email_sent,2026-06-02 04:30:00,Email,Documents still awaited,will send by evening
+d11,whatsapp_failed,2026-06-13 09:30:00,WhatsApp,Documents still awaited,will send by evening
+d11,whatsapp_sent,2026-06-13 04:30:00,WhatsApp,Documents still awaited,ok will share
+d7,call_made,2026-06-18 09:30:00,Phone,Gentle reminder to share documents,ok will share
+d10,whatsapp_failed,2026-06-08 08:30:00,WhatsApp,Friendly nudge to upload files,
+d3,reminder,2026-06-07 10:30:00,Phone,Gentle reminder to share documents,ok will share
+d7,escalated_to_partner,2026-06-22 12:30:00,Phone,Gentle reminder to share documents,ok will share
+d12,email_sent,2026-06-09 07:30:00,Email,Gentle reminder to share documents,will send by evening
+d3,call_made,2026-06-16 05:30:00,Phone,Follow-up on pending documents,will send by evening
+d1,call_made,2026-06-09 05:30:00,Phone,Friendly nudge to upload files,ok will share
+d10,call_made,2026-06-14 09:30:00,Phone,Documents still awaited,
+d1,email_sent,2026-06-08 09:30:00,Email,Follow-up on pending documents,no response
+d10,whatsapp_sent,2026-06-16 10:30:00,WhatsApp,Follow-up on pending documents,will send by evening
+d5,email_sent,2026-06-09 07:30:00,Email,Gentle reminder to share documents,ok will share
+d19,call_made,2026-06-17 12:30:00,Phone,Follow-up on pending documents,
+d17,whatsapp_failed,2026-06-22 08:30:00,WhatsApp,Follow-up on pending documents,checking with accountant
+d7,reminder,2026-06-05 07:30:00,Phone,Friendly nudge to upload files,will send by evening
+d6,call_made,2026-06-21 03:30:00,Phone,Friendly nudge to upload files,will send by evening
+d16,whatsapp_sent,2026-06-14 03:30:00,WhatsApp,Documents still awaited,checking with accountant
+d1,escalated_to_partner,2026-06-15 08:30:00,Phone,Friendly nudge to upload files,
+d19,call_made,2026-06-08 10:30:00,Phone,Friendly nudge to upload files,no response
+d8,reminder,2026-06-15 08:30:00,Phone,Follow-up on pending documents,checking with accountant
+d14,reminder,2026-06-02 02:30:00,Phone,Gentle reminder to share documents,on it
+d19,reminder,2026-06-12 02:30:00,Phone,Follow-up on pending documents,ok will share
+d15,reminder,2026-06-22 02:30:00,Phone,Friendly nudge to upload files,
+d8,escalated_to_partner,2026-06-13 11:30:00,Phone,Follow-up on pending documents,no response
+d2,whatsapp_failed,2026-06-22 04:30:00,WhatsApp,Friendly nudge to upload files,no response
+d10,whatsapp_failed,2026-06-14 06:30:00,WhatsApp,Friendly nudge to upload files,checking with accountant
+d11,whatsapp_failed,2026-06-07 07:30:00,WhatsApp,Follow-up on pending documents,on it
+d5,reminder,2026-06-14 12:30:00,Phone,Gentle reminder to share documents,checking with accountant
+d20,reminder,2026-06-15 05:30:00,Phone,Follow-up on pending documents,will send by evening
+d11,email_sent,2026-06-02 09:30:00,Email,Friendly nudge to upload files,no response
+d1,whatsapp_sent,2026-06-03 05:30:00,WhatsApp,Documents still awaited,checking with accountant
+d18,call_made,2026-06-07 10:30:00,Phone,Follow-up on pending documents,
+d3,whatsapp_sent,2026-06-18 07:30:00,WhatsApp,Gentle reminder to share documents,
+d3,escalated_to_partner,2026-06-02 05:30:00,Phone,Follow-up on pending documents,will send by evening
+d17,email_sent,2026-06-23 03:30:00,Email,Friendly nudge to upload files,on it

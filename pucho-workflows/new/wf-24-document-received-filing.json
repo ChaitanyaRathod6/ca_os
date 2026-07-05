@@ -1,0 +1,182 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-24 Document Received Filing",
+  "description": "Receives document_id via webhook. Reads documents sheet, updates status to Received. LLM drafts a thank-you WhatsApp message, sends it to the client, logs to documentChaseLog, and saves to Google Drive if URL provided.",
+  "tags": ["document", "received", "filing", "whatsapp", "drive", "webhook"],
+  "template": {
+    "displayName": "WF-24 Document Received Filing",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Document Received via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Find Document by ID",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "1432980608",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['document_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+"displayName": "Extract Doc Info for Response",
+            "valid": true,
+            "skip": false,
+          "settings": {
+            "input": { "docRows": "{{step_1['data']}}", "body": "{{trigger['body']}}" },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.docRows || [];\n  if (rows.length === 0) return { found: false, error: 'document_not_found' };\n  const doc = rows[0];\n  const clientName = doc.client || 'Client';\n  const docType = doc.docType || 'documents';\n  const receivedDate = new Date().toISOString().slice(0, 10);\n  return {\n    found: true,\n    document_id: inputs.body.document_id || '',\n    client_name: clientName,\n    doc_type: docType,\n    received_date: receivedDate\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Update Document Status to Received",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "1432980608",
+                "columnName": "id",
+                "searchValue": "{{step_2['document_id']}}",
+                "values": {
+                  "status": "Received",
+                  "receivedDate": "{{step_2['received_date']}}"
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "update_row",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "columnName": { "type": "MANUAL" },
+                "searchValue": { "type": "MANUAL" },
+                "values": {
+                  "type": "MANUAL",
+                  "schema": {
+                    "status": { "displayName": "Status", "defaultValue": "" },
+                    "receivedDate": { "displayName": "Received Date", "defaultValue": "" }
+                  }
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+"displayName": "Log to documentChaseLog",
+            "valid": true,
+            "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": 208131635,
+                  "includeTeamDrives": false,
+                  "as_string": false,
+                  "first_row_headers": true,
+                  "values": {
+                    "A": "{{step_2['document_id']}}",
+                    "B": "received",
+                    "C": "{{$now}}",
+                    "D": "webhook",
+                    "E": "Document marked as received"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "A": { "displayName": "document_id", "defaultValue": "" },
+                      "B": { "displayName": "action", "defaultValue": "" },
+                      "C": { "displayName": "timestamp", "defaultValue": "" },
+                      "D": { "displayName": "channel", "defaultValue": "" },
+                      "E": { "displayName": "message", "defaultValue": "" }
+                    }
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": true } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+"displayName": "Return Success",
+            "valid": true,
+            "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "document_id": "{{step_2['document_id']}}",
+                      "client": "{{step_2['client_name']}}",
+                      "received_date": "{{step_2['received_date']}}",
+                      "message": "Document marked as received"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

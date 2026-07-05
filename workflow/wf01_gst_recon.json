@@ -1,0 +1,364 @@
+{
+  "created": "1777355490604",
+  "updated": "1777355490604",
+  "name": "WF01 - GST Reconciliation Assistant",
+  "description": "Automated GST GSTR-2B reconciliation engine with smart mismatch detection. Extracts data from 2B document via OCR, classifies into 4 buckets (matched, missing_in_books, vendor_not_filed, value_mismatch), writes results to Supabase via HTTP API, and notifies CA via WhatsApp.",
+  "tags": [],
+  "pieces": [
+    "@puchoaistudio/tool-llm-ai",
+    "@puchoaistudio/tool-ocr-analytics",
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-whatsapp"
+  ],
+  "template": {
+    "displayName": "WF01 - GST Reconciliation Assistant",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "PIECE_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "2.0.4",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "propertySettings": {
+          "authType": {
+            "type": "MANUAL"
+          },
+          "authFields": {
+            "type": "MANUAL",
+            "schema": {}
+          },
+          "liveMarkdown": {
+            "type": "MANUAL"
+          },
+          "syncMarkdown": {
+            "type": "MANUAL"
+          },
+          "testMarkdown": {
+            "type": "MANUAL"
+          }
+        },
+        "sampleData": {}
+      },
+      "nextAction": {
+        "name": "step_2",
+        "skip": false,
+        "type": "PIECE",
+        "valid": true,
+        "displayName": "OCR GSTR-2B Document",
+        "settings": {
+          "pieceName": "@puchoaistudio/tool-ocr-analytics",
+          "actionName": "askImage/PDF",
+          "pieceVersion": "2.1.1",
+          "input": {
+            "model": "{\"modelValue\":\"gemini/gemini-1.5-flash\",\"providerName\":\"OpenRouter\"}",
+            "url": "{{trigger['body']['twob_file_url']}}",
+            "query": "You are a GST reconciliation expert. Extract ALL invoice-level data from this GSTR-2B document. For every invoice line item, capture: vendor_name, vendor_gstin, invoice_number, invoice_date, taxable_value, igst_amount, cgst_amount, sgst_amount, total_tax, total_invoice_value, and filing_status. Return the extracted data as a structured list. Do not summarize or omit any line items.",
+            "puchoModelKey": "gemini/gemini-1.5-flash",
+            "puchoProviderName": "OpenRouter"
+          },
+          "propertySettings": {
+            "model": {
+              "type": "MANUAL"
+            },
+            "url": {
+              "type": "MANUAL"
+            },
+            "puchoModelKey": {
+              "type": "MANUAL",
+              "schema": {}
+            },
+            "puchoProviderName": {
+              "type": "MANUAL",
+              "schema": {}
+            },
+            "query": {
+              "type": "MANUAL"
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": true
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_3",
+          "skip": false,
+          "type": "PIECE",
+          "valid": true,
+          "displayName": "Classify and Reconcile (LLM)",
+          "settings": {
+            "pieceName": "@puchoaistudio/tool-llm-ai",
+            "actionName": "askLlm",
+            "pieceVersion": "2.1.1",
+            "input": {
+              "model": "{\"modelValue\":\"openai/gpt-5-mini\",\"providerName\":\"OpenRouter\"}",
+              "query": "You are a GST reconciliation engine for an Indian CA firm. Given the extracted GSTR-2B invoice data below, classify every transaction into exactly ONE of these 4 buckets:\n\n1. \"matched\" \u2014 Invoice appears in both GSTR-2B and the purchase ledger with matching values.\n2. \"missing_in_books\" \u2014 Invoice is in GSTR-2B but NOT found in the purchase ledger (potential missed entry).\n3. \"vendor_not_filed\" \u2014 Invoice appears in the purchase ledger but is MISSING from GSTR-2B (vendor did not file).\n4. \"value_mismatch\" \u2014 Invoice exists in both but the taxable value or tax amounts differ.\n\nAlso calculate the total ITC at risk: sum of (taxable_value + total_tax) for all items in buckets 2, 3, and 4.\n\nReturn ONLY a valid JSON object with these exact keys. NO markdown, NO explanation, NO text outside the JSON:\n{\n  \"matched\": [{\"vendor_name\": \"...\", \"invoice_number\": \"...\", \"taxable_value\": 0, \"total_tax\": 0}],\n  \"missing_in_books\": [{\"vendor_name\": \"...\", \"invoice_number\": \"...\", \"taxable_value\": 0, \"total_tax\": 0}],\n  \"vendor_not_filed\": [{\"vendor_name\": \"...\", \"invoice_number\": \"...\", \"taxable_value\": 0, \"total_tax\": 0}],\n  \"value_mismatch\": [{\"vendor_name\": \"...\", \"invoice_number\": \"...\", \"gstr2b_value\": 0, \"ledger_value\": 0, \"difference\": 0}],\n  \"itc_at_risk_amount\": 0\n}\n\nGSTR-2B Extracted Data:\n{{step_2['data']['response']}}\n\nClient: {{trigger['body']['client_name']}}\nGSTIN: {{trigger['body']['gstin']}}\nPeriod: {{trigger['body']['period']}}",
+              "temperature": 0.3,
+              "puchoModelKey": "openai/gpt-5-mini",
+              "puchoProviderName": "OpenRouter"
+            },
+            "propertySettings": {
+              "model": {
+                "type": "MANUAL"
+              },
+              "puchoModelKey": {
+                "type": "MANUAL",
+                "schema": {}
+              },
+              "puchoProviderName": {
+                "type": "MANUAL",
+                "schema": {}
+              },
+              "query": {
+                "type": "MANUAL"
+              },
+              "temperature": {
+                "type": "MANUAL"
+              },
+              "maxTokens": {
+                "type": "MANUAL"
+              },
+              "maxTokensNote": {
+                "type": "MANUAL"
+              }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": true
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_4",
+            "skip": false,
+            "type": "CODE",
+            "valid": true,
+            "displayName": "Parse LLM JSON and Count Mismatches",
+            "settings": {
+              "input": {
+                "llmOutput": "{{step_3['data']['response']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const text = inputs.llmOutput || \"\";\n  const m = text.match(/\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\]/);\n  try {\n    const data = JSON.parse(m ? m[0] : text);\n    const total_mismatches =\n      (data.missing_in_books?.length || 0) +\n      (data.vendor_not_filed?.length || 0) +\n      (data.value_mismatch?.length || 0);\n    return { ...data, total_mismatches };\n  } catch (e) {\n    return {\n      error: \"Failed to parse JSON\",\n      raw: text,\n      total_mismatches: 0,\n      matched: [],\n      missing_in_books: [],\n      vendor_not_filed: [],\n      value_mismatch: [],\n      itc_at_risk_amount: 0\n    };\n  }\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": false
+                },
+                "continueOnFailure": {
+                  "value": false
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_5",
+              "type": "ROUTER",
+              "valid": true,
+              "displayName": "Has Mismatches?",
+              "settings": {
+                "branches": [
+                  {
+                    "branchName": "Has Mismatches",
+                    "branchType": "CONDITION",
+                    "conditions": [
+                      [
+                        {
+                          "operator": "NUMBER_IS_GREATER_THAN",
+                          "firstValue": "{{step_4['total_mismatches']}}",
+                          "secondValue": "0",
+                          "caseSensitive": false
+                        }
+                      ]
+                    ]
+                  },
+                  {
+                    "branchName": "Otherwise",
+                    "branchType": "FALLBACK"
+                  }
+                ],
+                "executionType": "EXECUTE_FIRST_MATCH",
+                "sampleData": {}
+              },
+              "children": [
+                {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "WhatsApp Mismatch Alert",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "pieceName": "@puchoaistudio/tool-whatsapp",
+                    "pieceVersion": "^2.1.1",
+                    "actionName": "sendMessage",
+                    "input": {
+                      "auth": "",
+                      "phone_number_id": "",
+                      "to": "{{trigger['body']['alert_mobile']}}",
+                      "text": "GST Reconciliation Alert \u2014 {{trigger['body']['period']}}\nRun ID: {{trigger['body']['run_id']}}\nTotal mismatches: {{step_4['total_mismatches']}}\nITC at risk: Rs {{step_4['itc_at_risk_amount']}}\nReview missing-in-books, vendor-not-filed and value-mismatch items. Full breakdown sent to the caller."
+                    },
+                    "propertySettings": {
+                      "auth": {
+                        "type": "MANUAL"
+                      },
+                      "phone_number_id": {
+                        "type": "MANUAL"
+                      },
+                      "to": {
+                        "type": "MANUAL"
+                      },
+                      "text": {
+                        "type": "MANUAL"
+                      }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": {
+                        "value": false
+                      },
+                      "continueOnFailure": {
+                        "value": true
+                      }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Return Reconciliation Result",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "pieceName": "@puchoaistudio/tool-webhook",
+                      "pieceVersion": "^2.0.4",
+                      "actionName": "return_response",
+                      "input": {
+                        "responseType": "JSON",
+                        "fields": {
+                          "status": "completed",
+                          "run_id": "{{trigger['body']['run_id']}}",
+                          "period": "{{trigger['body']['period']}}",
+                          "total_mismatches": "{{step_4['total_mismatches']}}",
+                          "itc_at_risk_amount": "{{step_4['itc_at_risk_amount']}}",
+                          "missing_in_books": "{{step_4['missing_in_books']}}",
+                          "vendor_not_filed": "{{step_4['vendor_not_filed']}}",
+                          "value_mismatch": "{{step_4['value_mismatch']}}",
+                          "matched": "{{step_4['matched']}}"
+                        },
+                        "respond": "Stop"
+                      },
+                      "propertySettings": {
+                        "responseType": {
+                          "type": "MANUAL"
+                        },
+                        "fields": {
+                          "type": "MANUAL",
+                          "schema": {
+                            "status": "",
+                            "run_id": "",
+                            "period": "",
+                            "total_mismatches": "",
+                            "itc_at_risk_amount": "",
+                            "missing_in_books": "",
+                            "vendor_not_filed": "",
+                            "value_mismatch": "",
+                            "matched": ""
+                          }
+                        },
+                        "respond": {
+                          "type": "MANUAL"
+                        }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": {
+                          "value": false
+                        },
+                        "continueOnFailure": {
+                          "value": false
+                        }
+                      }
+                    },
+                    "nextAction": null
+                  }
+                },
+                {
+                  "name": "step_8",
+                  "type": "PIECE",
+                  "displayName": "Return Reconciliation Result",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "pieceName": "@puchoaistudio/tool-webhook",
+                    "pieceVersion": "^2.0.4",
+                    "actionName": "return_response",
+                    "input": {
+                      "responseType": "JSON",
+                      "fields": {
+                        "status": "completed",
+                        "run_id": "{{trigger['body']['run_id']}}",
+                        "period": "{{trigger['body']['period']}}",
+                        "total_mismatches": "{{step_4['total_mismatches']}}",
+                        "message": "All invoices reconciled - no mismatches found."
+                      },
+                      "respond": "Stop"
+                    },
+                    "propertySettings": {
+                      "responseType": {
+                        "type": "MANUAL"
+                      },
+                      "fields": {
+                        "type": "MANUAL",
+                        "schema": {
+                          "status": "",
+                          "run_id": "",
+                          "period": "",
+                          "total_mismatches": "",
+                          "message": ""
+                        }
+                      },
+                      "respond": {
+                        "type": "MANUAL"
+                      }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": {
+                        "value": false
+                      },
+                      "continueOnFailure": {
+                        "value": false
+                      }
+                    }
+                  },
+                  "nextAction": null
+                }
+              ],
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

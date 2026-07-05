@@ -1,0 +1,51 @@
+id,name,gstin,pan,nextDeadline,openNotices,services,tallyStatus,ownerPhone,email,address,turnover,createdAt,updatedAt
+1,Rohit Malhotra & Sons,36QLPHE6405R1ZT,QLPHE6405R,2026-09-07,3,tds;itr;roc;tds,connected,9569403918,rohitmalhotraso@gmail.com,"94, Besant Nagar, Mumbai, Maharashtra",₹ 5.6 Cr,2024-02-04,2026-05-19
+2,Ruchi Choudhury Exporters,29DTFMN9187A1ZE,DTFMN9187A,2026-10-05,0,audit,connected,9166719637,ruchichoudhurye@outlook.com,"106, Residency Road, Pune, Maharashtra",₹ 18.5 Cr,2025-12-31,2026-03-07
+3,Ritu Bhatia LLP,02MXLCH2484U1ZW,MXLCH2484U,2026-07-05,3,audit,connected,9328244046,ritubhatiallp@yahoo.in,"73, Velachery, Nashik, Maharashtra",₹ 22 Cr,2024-10-21,2026-03-21
+4,Anil Patel Exporters,29NEUCC8457R1ZL,NEUCC8457R,2026-07-25,1,gst;itr;tds;audit,connected,9034461281,anilpatelexport@yahoo.in,"19, Andheri, Nagpur, Maharashtra",₹ 14.8 Cr,2025-03-27,2026-06-15
+5,Karan Sen Consultants,29YEPSY1667Y1ZT,YEPSY1667Y,2026-11-29,2,audit,disconnected,9889618052,karansenconsult@company.com,"107, Hazratganj, Thane, Maharashtra",₹ 3.4 Cr,2024-04-17,2026-03-06
+6,Manohar Sharma Agencies,24TZBWX3817H1ZG,TZBWX3817H,2026-08-01,0,audit,connected,9053048509,manoharsharmaag@yahoo.in,"27, Saket, Bengaluru, Karnataka",₹ 18.5 Cr,2025-06-09,2026-05-18
+7,Vikram Choudhury Associates,29CFBWD7214Z1ZB,CFBWD7214Z,2026-08-03,3,itr,disconnected,9485904067,vikramchoudhury@yahoo.in,"31, Marine Drive, Mysuru, Karnataka",₹ 22 Cr,2025-10-11,2026-06-15
+8,Swati Das & Co.,05ERDCF9427L1ZG,ERDCF9427L,2026-09-25,3,gst;gst;gst;itr,disconnected,9173670009,swatidasco@gmail.com,"54, FC Road, Hubli, Karnataka",₹ 5.6 Cr,2025-12-09,2026-04-13
+9,Madhu Shetty Traders,16NMHZY9580Y1ZR,NMHZY9580Y,2026-08-07,1,audit;itr,connected,9090721455,madhushettytrad@yahoo.in,"36, Brigade Road, Mangalore, Karnataka",₹ 2.5 Cr,2025-12-21,2026-06-15
+10,Anil Kohli Exporters,08BZFML4040B1ZR,BZFML4040B,2026-08-13,0,roc;tds;roc;audit,connected,9836254014,anilkohliexport@yahoo.in,"109, MG Road, Belagavi, Karnataka",₹ 1.5 Cr,2024-10-09,2026-03-30
+11,Kunal Kohli Industries,03ZXHVW3044W1ZH,ZXHVW3044W,2026-08-16,1,tds;tds,disconnected,9001731678,kunalkohliindus@yahoo.in,"20, BTM Layout, Chennai, Tamil Nadu",₹ 11 Cr,2025-01-28,2026-05-09
+12,Vivek Iyer Trading Co,26VZATW3467H1ZF,VZATW3467H,2026-06-18,1,roc;gst,disconnected,9487437609,vivekiyertradin@yahoo.in,"114, Ashok Nagar, Coimbatore, Tamil Nadu",₹ 2.1 Cr,2024-01-06,2026-04-21
+13,Sandeep Thakur Solutions,37TUATY1758G1ZU,TUATY1758G,2026-12-04,2,tds;audit,disconnected,9359562393,sandeepthakurso@outlook.com,"39, BTM Layout, Madurai, Tamil Nadu",₹ 14.8 Cr,2025-07-18,2026-01-31
+14,Swati Mishra Corp,13VMUTG7177E1ZN,VMUTG7177E,2026-09-18,0,tds;audit;audit;gst,connected,9797279139,swatimishracorp@yahoo.in,"34, Marine Drive, Salem, Tamil Nadu",₹ 2.1 Cr,2024-04-28,2026-03-03
+15,Rekha Pandey LLP,04ZPBDM5818R1ZW,ZPBDM5818R,2026-11-28,0,gst;itr,connected,9549099705,rekhapandeyllp@yahoo.in,"6, Indiranagar, Tiruchirappalli, Tamil Nadu",₹ 4.1 Cr,2025-10-10,2026-06-15
+16,Neha Patel Exporters,31YTDLS6573W1ZQ,YTDLS6573W,2026-09-02,2,itr,connected,9889734587,nehapatelexport@gmail.com,"91, Park Street, Hyderabad, Telangana",₹ 1.2 Cr,2025-12-29,2026-02-23
+17,Sunil Joshi Agencies,06WVWPZ3971U1ZL,WVWPZ3971U,2026-10-02,4,audit,disconnected,9893487312,suniljoshiagenc@company.com,"19, MI Road, Warangal, Telangana",₹ 5.6 Cr,2024-02-08,2026-02-09
+18,Mahesh Nair Solutions,29CRCTR6806H1ZM,CRCTR6806H,2026-09-09,3,itr;audit,connected,9936703268,maheshnairsolut@gmail.com,"58, SP Road, Nizamabad, Telangana",₹ 8.5 Cr,2025-12-20,2026-04-15
+19,Vikram Pandey Services,35HGDMX1433D1ZC,HGDMX1433D,2026-07-12,1,audit;gst;roc;itr,connected,9752744733,vikrampandeyser@gmail.com,"35, FC Road, Karimnagar, Telangana",₹ 1.5 Cr,2025-07-09,2026-03-08
+20,Preeti Naidu Industries,37WRZXK3057R1ZA,WRZXK3057R,2026-09-30,0,tds;roc;itr;audit,disconnected,9092039712,preetinaiduindu@company.com,"85, Anna Nagar, Khammam, Telangana",₹ 14.8 Cr,2024-04-14,2026-05-17
+21,Madhu Sen Solutions,35FQMBQ6335B1ZK,FQMBQ6335B,2026-12-05,4,itr;gst;roc;roc,connected,9314124689,madhusensolutio@gmail.com,"71, FC Road, Kolkata, West Bengal",₹ 1.2 Cr,2025-07-21,2026-02-27
+22,Anjali Kumar Solutions,30AEBEX4921S1ZQ,AEBEX4921S,2026-11-09,1,itr;gst;audit;roc,disconnected,9451023441,anjalikumarsolu@gmail.com,"36, Ashok Nagar, Howrah, West Bengal",₹ 1.2 Cr,2025-08-11,2026-01-29
+23,Karan Nair LLP,31LQMGT4662F1ZY,LQMGT4662F,2026-10-18,3,gst;roc;audit;tds,connected,9006267899,karannairllp@company.com,"116, FC Road, Durgapur, West Bengal",₹ 4.1 Cr,2025-11-12,2026-05-26
+24,Pradeep Pillai Services,06GUYKY5432U1ZX,GUYKY5432U,2026-08-27,0,tds,connected,9697338542,pradeeppillaise@outlook.com,"16, Ashok Nagar, Siliguri, West Bengal",₹ 0.8 Cr,2025-10-15,2026-05-24
+25,Pradeep Naidu Services,29LTKMY8394M1ZU,LTKMY8394M,2026-12-05,1,audit;audit;audit;tds,disconnected,9314059604,pradeepnaiduser@gmail.com,"94, Andheri, Asansol, West Bengal",₹ 22 Cr,2024-04-06,2026-05-26
+26,Alok Chauhan Trading Co,22HPWGE4732E1ZL,HPWGE4732E,2026-07-12,2,tds;audit;itr;itr,connected,9566510510,alokchauhantrad@company.com,"52, Porur, Ahmedabad, Gujarat",₹ 1.2 Cr,2025-07-29,2026-04-11
+27,Sanjay Reddy & Sons,04LCHBW3266C1ZX,LCHBW3266C,2026-09-26,2,roc;itr;tds;audit,connected,9399039929,sanjayreddysons@company.com,"25, Nehru Place, Surat, Gujarat",₹ 9.2 Cr,2025-08-16,2026-03-01
+28,Nidhi Naidu & Sons,35VMKVY2557D1ZZ,VMKVY2557D,2026-07-06,1,itr;audit;roc;roc,disconnected,9078950184,nidhinaidusons@gmail.com,"64, Malad, Vadodara, Gujarat",₹ 7.2 Cr,2025-12-28,2026-03-20
+29,Rekha Malhotra Trading Co,12QYRUF7153X1ZH,QYRUF7153X,2026-08-11,2,tds;tds;gst;roc,connected,9378329882,rekhamalhotratr@yahoo.in,"28, Banjara Hills, Rajkot, Gujarat",₹ 0.8 Cr,2025-02-27,2026-05-18
+30,Nidhi Jain LLP,08WUBMT1812G1ZX,WUBMT1812G,2026-06-25,3,itr;audit;gst;itr,disconnected,9946872528,nidhijainllp@yahoo.in,"77, Commercial Street, Bhavnagar, Gujarat",₹ 1.5 Cr,2024-06-26,2026-06-16
+31,Bhavna Pillai Trading Co,17UHBRA4252M1ZV,UHBRA4252M,2026-09-16,2,audit,connected,9059113375,bhavnapillaitra@gmail.com,"107, Saket, Jaipur, Rajasthan",₹ 22 Cr,2025-09-11,2026-04-26
+32,Dinesh Iyer Industries,33XYCEW3206N1ZK,XYCEW3206N,2026-06-05,0,audit;tds;tds;tds,connected,9615667572,dineshiyerindus@gmail.com,"113, Dadar, Jodhpur, Rajasthan",₹ 45.5 Cr,2025-04-07,2026-02-22
+33,Ritu Nair Consultants,15NPHZP5010Z1ZV,NPHZP5010Z,2026-10-11,1,roc;itr;tds;roc,disconnected,9015114136,ritunairconsult@gmail.com,"37, Velachery, Udaipur, Rajasthan",₹ 3.4 Cr,2025-10-26,2026-01-11
+34,Rashmi Das Services,14XTWVY5587S1ZZ,XTWVY5587S,2026-08-24,4,gst;itr;roc;gst,connected,9946477257,rashmidasservic@outlook.com,"109, MI Road, Kota, Rajasthan",₹ 8.5 Cr,2024-09-11,2026-04-17
+35,Megha Yadav & Co.,07BMKBM2963K1ZY,BMKBM2963K,2026-06-09,0,tds;gst;roc,connected,9798318781,meghayadavco@company.com,"15, Connaught Place, Bikaner, Rajasthan",₹ 2.1 Cr,2024-07-06,2026-06-12
+36,Sandeep Reddy & Co.,14GRCBL9044Q1ZZ,GRCBL9044Q,2026-07-07,4,tds;roc;itr,connected,9718923509,sandeepreddyco@company.com,"103, Bandra, Lucknow, Uttar Pradesh",₹ 1.2 Cr,2025-07-11,2026-04-17
+37,Sudhir Mehta & Sons,31ECQAT1638R1ZD,ECQAT1638R,2026-06-10,0,gst;gst;gst;tds,connected,9507076126,sudhirmehtasons@gmail.com,"30, Andheri, Kanpur, Uttar Pradesh",₹ 2.5 Cr,2025-08-14,2026-02-09
+38,Bhavna Thakur Distributors,15UGXSG9333W1ZA,UGXSG9333W,2026-06-05,1,gst;gst;roc,disconnected,9575568425,bhavnathakurdis@yahoo.in,"72, Residency Road, Agra, Uttar Pradesh",₹ 12.4 Cr,2025-11-09,2026-01-12
+39,Alok Kapoor Industries,18LCWAU3051G1ZS,LCWAU3051G,2026-08-08,1,gst;gst;audit;itr,connected,9344596763,alokkapoorindus@company.com,"20, Lajpat Nagar, Varanasi, Uttar Pradesh",₹ 15.2 Cr,2024-01-27,2026-02-25
+40,Naresh Bhatia Agencies,25QKNTS9723R1ZM,QKNTS9723R,2026-06-21,3,itr;itr,disconnected,9721609794,nareshbhatiaage@company.com,"7, Anna Nagar, Meerut, Uttar Pradesh",₹ 22 Cr,2024-11-14,2026-01-19
+41,Madhu Joshi Agencies,23MQYUD5964C1ZN,MQYUD5964C,2026-08-06,1,gst;itr;gst,disconnected,9093211821,madhujoshiagenc@gmail.com,"76, HSR Layout, Indore, Madhya Pradesh",₹ 9.2 Cr,2024-10-30,2026-01-17
+42,Seema Malhotra Corp,13TKYRQ6308B1ZP,TKYRQ6308B,2026-11-04,1,gst;audit;itr;tds,connected,9199221717,seemamalhotraco@outlook.com,"15, Whitefield, Bhopal, Madhya Pradesh",₹ 12.4 Cr,2024-06-23,2026-05-08
+43,Sanjay Pillai Consultants,13EEUDN6729X1ZY,EEUDN6729X,2026-12-20,0,audit;roc,connected,9269806025,sanjaypillaicon@gmail.com,"73, Velachery, Jabalpur, Madhya Pradesh",₹ 15.2 Cr,2025-07-03,2026-03-15
+44,Amit Banerjee Solutions,14DANXT2084V1ZY,DANXT2084V,2026-10-10,3,roc,disconnected,9361186641,amitbanerjeesol@yahoo.in,"78, Nehru Place, Gwalior, Madhya Pradesh",₹ 1.5 Cr,2025-03-19,2026-01-08
+45,Nitin Bhatia Trading Co,21ZBKEU8751R1ZL,ZBKEU8751R,2026-06-10,0,audit,connected,9630450923,nitinbhatiatrad@yahoo.in,"119, Brigade Road, Ujjain, Madhya Pradesh",₹ 8.5 Cr,2024-11-12,2026-02-18
+46,Dinesh Nair Pvt Ltd,05GAFDM1704N1ZG,GAFDM1704N,2026-06-16,4,gst;tds,connected,9131558002,dineshnairpvtlt@company.com,"78, Marine Drive, Patna, Bihar",₹ 22 Cr,2024-12-19,2026-01-12
+47,Madhu Mehta Associates,34FKZSU7161R1ZP,FKZSU7161R,2026-10-13,4,gst;gst,disconnected,9551089652,madhumehtaassoc@company.com,"22, BTM Layout, Gaya, Bihar",₹ 45.5 Cr,2024-01-22,2026-04-29
+48,Mahesh Iyer & Sons,22AQEGF1025X1ZV,AQEGF1025X,2026-12-24,4,gst;tds,connected,9635718838,maheshiyersons@outlook.com,"53, Anna Nagar, Bhagalpur, Bihar",₹ 5.6 Cr,2024-08-18,2026-03-18
+49,Shweta Bhatia Industries,11EGDMU4882V1ZS,EGDMU4882V,2026-11-06,4,gst;tds,connected,9923843959,shwetabhatiaind@company.com,"85, Brigade Road, Muzaffarpur, Bihar",₹ 15.2 Cr,2025-01-14,2026-02-24
+50,Shweta Mishra & Sons,24CDUVB6004G1ZF,CDUVB6004G,2026-08-21,1,tds;tds,connected,9790100763,shwetamishrason@yahoo.in,"23, Marine Drive, Munger, Bihar",₹ 11 Cr,2025-03-02,2026-04-21

@@ -1,0 +1,51 @@
+id,client,clientId,returnType,dueDate,status,owner,notes,createdAt,updatedAt
+c1,Shweta Bhatia Industries,49,ROC DIR-3 KYC,2026-10-20,filed,Neha,Challans verifying.,2026-05-07,2026-05-09
+c2,Amit Banerjee Solutions,44,PT Returns,2026-07-26,pending,Priya,Pending director KYC.,2026-05-18,2026-06-12
+c3,Nitin Bhatia Trading Co,45,LUT Renewal,2026-10-29,filed,Vikram,GSTR-2B reconciliation pending.,2026-05-20,2026-06-08
+c4,Madhu Sen Solutions,21,GSTR-3B,2026-09-27,pending,Vikram,Client unresponsive.,2026-05-04,2026-06-03
+c5,Karan Sen Consultants,5,ROC AOC-4,2026-09-10,pending,Priya,Reconciliation of input credit needed.,2026-04-16,2026-06-16
+c6,Swati Das & Co.,8,ITR-3,2026-10-11,pending,Anjali,Annual reconciliation.,2026-04-10,2026-06-02
+c7,Rekha Pandey LLP,15,LUT Renewal,2026-07-25,filed,Amit,Reconciliation of input credit needed.,2026-04-11,2026-05-24
+c8,Rekha Malhotra Trading Co,29,TDS (Form 24Q),2026-10-10,filed,Vikram,Tax audit pending.,2026-04-12,2026-05-29
+c9,Alok Kapoor Industries,39,GSTR-9,2026-09-14,pending,Amit,Partnership deed required.,2026-04-01,2026-06-07
+c10,Vikram Pandey Services,19,ITR-5,2026-09-05,pending,Vikram,Ready for filing.,2026-04-04,2026-06-03
+c11,Ritu Nair Consultants,33,ROC DIR-3 KYC,2026-11-11,pending,Anjali,Reconciliation of input credit needed.,2026-04-09,2026-06-02
+c12,Naresh Bhatia Agencies,40,LUT Renewal,2026-08-20,pending,Rahul,GSTR-2B reconciliation pending.,2026-04-12,2026-05-05
+c13,Manohar Sharma Agencies,6,ITR-6,2026-07-09,pending,Rahul,Not started.,2026-04-27,2026-06-17
+c14,Swati Das & Co.,8,TDS (Form 24Q),2026-07-21,pending,Neha,Awaiting bank statement.,2026-05-28,2026-06-13
+c15,Rekha Pandey LLP,15,PT Returns,2026-07-15,filed,Amit,Filed successfully. ARN acknowledged.,2026-06-13,2026-05-31
+c16,Ruchi Choudhury Exporters,2,ROC MGT-7,2026-09-14,filed,Neha,Challans verifying.,2026-05-01,2026-06-17
+c17,Nidhi Jain LLP,30,TDS (Form 26Q),2026-08-19,pending,Rahul,Books not finalized.,2026-05-29,2026-06-03
+c18,Nidhi Naidu & Sons,28,TDS (Form 26Q),2026-12-17,pending,Priya,Client uploading data to shared drive.,2026-04-15,2026-05-03
+c19,Seema Malhotra Corp,42,ROC MGT-7,2026-07-19,pending,Neha,Filed successfully. ARN acknowledged.,2026-05-30,2026-05-02
+c20,Sandeep Reddy & Co.,36,TDS (Form 27Q),2026-12-06,filed,Neha,B2B invoices missing GSTIN.,2026-06-13,2026-06-14
+c21,Madhu Joshi Agencies,41,ITR-7,2026-09-08,pending,Amit,Annual reconciliation.,2026-04-14,2026-05-29
+c22,Neha Patel Exporters,16,ITR-4,2026-08-17,pending,Anjali,Salary TDS filed.,2026-05-11,2026-06-06
+c23,Madhu Mehta Associates,47,GSTR-3B,2026-12-24,filed,Amit,Waiting for sales register from client.,2026-04-29,2026-06-17
+c24,Anil Patel Exporters,4,ITR-6,2026-10-12,pending,Amit,Salary TDS filed.,2026-05-21,2026-05-27
+c25,Nitin Bhatia Trading Co,45,ROC MGT-7,2026-07-07,pending,Vikram,ITC mismatch identified.,2026-06-12,2026-06-19
+c26,Madhu Shetty Traders,9,LUT Renewal,2026-08-20,filed,Amit,GSTR-2B reconciliation pending.,2026-05-07,2026-05-19
+c27,Nitin Bhatia Trading Co,45,ROC MGT-7,2026-10-18,pending,Anjali,ITC mismatch identified.,2026-04-20,2026-05-15
+c28,Vikram Choudhury Associates,7,GSTR-3B,2026-11-24,pending,Priya,Partnership deed required.,2026-04-18,2026-05-20
+c29,Rashmi Das Services,34,GSTR-3B,2026-12-04,pending,Vikram,Salary TDS filed.,2026-05-07,2026-05-07
+c30,Karan Nair LLP,23,ITR-5,2026-10-20,pending,Priya,Challans verifying.,2026-05-28,2026-05-19
+c31,Madhu Sen Solutions,21,ITR-7,2026-08-27,pending,Vikram,ITC mismatch identified.,2026-05-17,2026-05-22
+c32,Madhu Joshi Agencies,41,ROC DPT-3,2026-11-25,pending,Amit,Filed successfully. ARN acknowledged.,2026-05-04,2026-06-13
+c33,Sunil Joshi Agencies,17,TDS (Form 26Q),2026-07-06,pending,Vikram,Awaiting bank statement.,2026-05-29,2026-05-06
+c34,Madhu Shetty Traders,9,ROC AOC-4,2026-11-26,filed,Priya,B2B invoices missing GSTIN.,2026-06-05,2026-05-22
+c35,Mahesh Nair Solutions,18,TDS (Form 24Q),2026-09-16,filed,Anjali,Salary TDS filed.,2026-05-19,2026-06-17
+c36,Anjali Kumar Solutions,22,ITR-6,2026-11-12,pending,Amit,Ready for filing.,2026-04-21,2026-06-11
+c37,Ritu Bhatia LLP,3,ITR-3,2026-10-25,filed,Vikram,Client uploading data to shared drive.,2026-05-07,2026-06-16
+c38,Sudhir Mehta & Sons,37,TDS (Form 27Q),2026-11-12,pending,Vikram,Waiting for sales register from client.,2026-06-08,2026-06-14
+c39,Megha Yadav & Co.,35,TDS (Form 26Q),2026-10-16,pending,Neha,Waiting for sales register from client.,2026-05-15,2026-05-28
+c40,Anil Patel Exporters,4,ITR-5,2026-11-09,pending,Rahul,Data collection in progress.,2026-05-10,2026-05-16
+c41,Madhu Shetty Traders,9,GSTR-9C,2026-11-03,pending,Priya,B2B invoices missing GSTIN.,2026-04-09,2026-06-09
+c42,Ritu Nair Consultants,33,GSTR-9C,2026-08-24,filed,Vikram,Filed successfully. ARN acknowledged.,2026-04-15,2026-05-31
+c43,Sudhir Mehta & Sons,37,ITR-6,2026-09-02,filed,Anjali,ITC mismatch identified.,2026-04-23,2026-06-17
+c44,Rekha Malhotra Trading Co,29,TDS (Form 26Q),2026-10-16,pending,Neha,Tax audit pending.,2026-04-15,2026-05-29
+c45,Pradeep Naidu Services,25,TDS (Form 27Q),2026-11-24,pending,Amit,Salary TDS filed.,2026-04-18,2026-06-19
+c46,Rashmi Das Services,34,ROC DPT-3,2026-09-08,filed,Neha,Waiting for sales register from client.,2026-04-26,2026-05-24
+c47,Swati Das & Co.,8,ITR-6,2026-08-06,filed,Amit,Waiting for sales register from client.,2026-04-20,2026-05-04
+c48,Nidhi Naidu & Sons,28,ITR-3,2026-11-07,pending,Priya,Salary TDS filed.,2026-05-09,2026-05-29
+c49,Bhavna Pillai Trading Co,31,ROC DIR-3 KYC,2026-06-14,filed,Neha,Waiting for sales register from client.,2026-04-15,2026-06-08
+c50,Sanjay Pillai Consultants,43,PT Returns,2026-12-20,pending,Rahul,ITC mismatch identified.,2026-04-23,2026-05-31

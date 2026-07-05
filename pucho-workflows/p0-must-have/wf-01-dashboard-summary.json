@@ -1,0 +1,296 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-01 Dashboard Daily Summary",
+  "description": "Runs every day at 7 AM IST. Reads firm billing, compliance, notices, and documents sheets, aggregates stats, stores results, and returns a dashboard JSON summary.",
+  "tags": [
+    "dashboard",
+    "daily",
+    "summary",
+    "aggregation"
+  ],
+  "template": {
+    "displayName": "WF-01 Dashboard Daily Summary",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Day at 7 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_day",
+        "input": {
+          "hour_of_the_day": 7,
+          "timezone": "Asia/Kolkata",
+          "run_on_weekends": true
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Firm Billing Data",
+        "valid": true,
+        "skip": false,
+        "notes": "spreadsheetId and sheetId are pre-filled from app config (src/config/sheets.js). Verify they match your own Google Sheet before running this workflow.",
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "110651398",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": {
+              "type": "MANUAL"
+            },
+            "sheetId": {
+              "type": "MANUAL"
+            },
+            "limit": {
+              "type": "MANUAL"
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": true
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Compliance Items",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "397389916",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": {
+                "type": "MANUAL"
+              },
+              "sheetId": {
+                "type": "MANUAL"
+              },
+              "limit": {
+                "type": "MANUAL"
+              }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": true
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Read Notices Data",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "664138993",
+                "limit": 500
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": {
+                  "type": "MANUAL"
+                },
+                "sheetId": {
+                  "type": "MANUAL"
+                },
+                "limit": {
+                  "type": "MANUAL"
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": true
+                },
+                "continueOnFailure": {
+                  "value": false
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Read Documents Data",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "1432980608",
+                  "limit": 500
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "get_all_rows",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": {
+                    "type": "MANUAL"
+                  },
+                  "sheetId": {
+                    "type": "MANUAL"
+                  },
+                  "limit": {
+                    "type": "MANUAL"
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": true
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "CODE",
+                "displayName": "Aggregate Dashboard Stats",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "billingRows": "{{step_1['data']}}",
+                    "complianceRows": "{{step_2['data']}}",
+                    "noticeRows": "{{step_3['data']}}",
+                    "documentRows": "{{step_4['data']}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const isOverdue = (dateStr) => {\n    if (!dateStr) return false;\n    const d = new Date(dateStr);\n    if (isNaN(d.getTime())) return false;\n    return d < new Date();\n  };\n\n  const unwrap = (val) => {\n    if (!val) return [];\n    if (Array.isArray(val)) return val;\n    if (Array.isArray(val.data)) return val.data;\n    if (Array.isArray(val.rows)) return val.rows;\n    return [];\n  };\n\n  const HEADERS = {\n    billing:    ['month','credits_used','credits_total','billed_amount','status','invoice_no','plan','rate_per_credit','payment_date','payment_mode'],\n    compliance: ['id','client','clientid','returntype','duedate','status','owner','notes','createdat','updatedat'],\n    notices:    ['id','client','clientid','type','section','duedate','status','details','receiveddate','assignedto','priority'],\n    documents:  ['id','client','clientid','doctype','status','requesteddate','lastfollowup','period','notes'],\n  };\n\n  const zipRow = (row, headers) => {\n    if (!Array.isArray(row)) return row;\n    const obj = {};\n    headers.forEach((h, i) => { obj[h] = row[i] !== undefined ? row[i] : ''; });\n    return obj;\n  };\n\n  const billingData    = unwrap(inputs.billingRows).map(r => zipRow(r, HEADERS.billing));\n  const complianceData = unwrap(inputs.complianceRows).map(r => zipRow(r, HEADERS.compliance));\n  const noticesData    = unwrap(inputs.noticeRows).map(r => zipRow(r, HEADERS.notices));\n  const docsData       = unwrap(inputs.documentRows).map(r => zipRow(r, HEADERS.documents));\n\n  let totalCreditsUsed = 0, totalCreditsTotal = 0, totalBilled = 0;\n  let totalCollected = 0, totalOutstanding = 0;\n  let paidInvoices = 0, pendingInvoices = 0;\n\n  for (const b of billingData) {\n    totalCreditsUsed  += Number(b.credits_used  || 0);\n    totalCreditsTotal += Number(b.credits_total || 0);\n    totalBilled       += Number(b.billed_amount || 0);\n    if (b.status === 'paid')    { totalCollected   += Number(b.billed_amount || 0); paidInvoices++; }\n    if (b.status === 'pending') { totalOutstanding += Number(b.billed_amount || 0); pendingInvoices++; }\n  }\n\n  const filedCount    = complianceData.filter(r => r.status === 'filed').length;\n  const overdueComp   = complianceData.filter(r => r.status !== 'filed' && isOverdue(r.duedate)).length;\n\n  const resolvedNotices = noticesData.filter(r => r.status === 'resolved').length;\n  const overdueNotices  = noticesData.filter(r => r.status !== 'resolved' && isOverdue(r.duedate)).length;\n\n  const receivedDocs  = docsData.filter(r => r.status === 'received').length;\n  const escalatedDocs = docsData.filter(r => r.status === 'escalated').length;\n  const pendingDocs   = docsData.filter(r =>\n    ['requested','missing','pending','in_progress'].includes(r.status)\n  ).length;\n\n  const dashboard = {\n    timestamp: new Date().toISOString(),\n    billing: {\n      totalCreditsUsed,\n      totalCreditsTotal,\n      totalBilled,\n      totalCollected,\n      totalOutstanding,\n      collectionRate: totalBilled > 0 ? Math.round((totalCollected / totalBilled) * 100) : 0,\n      totalInvoices: billingData.length,\n      paidInvoices,\n      pendingInvoices,\n    },\n    compliance: {\n      total: complianceData.length,\n      filed: filedCount,\n      pending: complianceData.length - filedCount,\n      overdueCount: overdueComp,\n    },\n    notices: {\n      total: noticesData.length,\n      open: noticesData.length - resolvedNotices,\n      resolved: resolvedNotices,\n      overdue: overdueNotices,\n    },\n    documents: {\n      total: docsData.length,\n      pending: pendingDocs,\n      received: receivedDocs,\n      escalated: escalatedDocs,\n    },\n  };\n\n  return dashboard;\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": {
+                      "value": false
+                    },
+                    "continueOnFailure": {
+                      "value": false
+                    }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Store Dashboard Stats",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "key": "dashboardStats",
+                      "value": "{{step_5}}"
+                    },
+                    "pieceName": "@puchoaistudio/tool-store",
+                    "actionName": "put",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "key": {
+                        "type": "MANUAL",
+                        "value": "dashboardStats"
+                      },
+                      "value": {
+                        "type": "MANUAL",
+                        "value": "{{step_5}}"
+                      }
+                    },
+                    "sampleData": {
+                      "success": true,
+                      "key": "dashboardStats",
+                      "timestamp": "2026-06-24T07:00:00.000Z"
+                    },
+                    "errorHandlingOptions": {
+                      "retryOnFailure": {
+                        "value": true
+                      },
+                      "continueOnFailure": {
+                        "value": false
+                      }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Return Dashboard JSON",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "responseType": "json",
+                        "fields": {
+                          "success": true,
+                          "dashboard": "{{step_5}}"
+                        },
+                        "respond": "stop"
+                      },
+                      "pieceName": "@puchoaistudio/tool-webhook",
+                      "actionName": "return_response",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "responseType": {
+                          "type": "MANUAL"
+                        },
+                        "fields": {
+                          "type": "MANUAL",
+                          "schema": {}
+                        },
+                        "respond": {
+                          "type": "MANUAL"
+                        }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": {
+                          "value": false
+                        },
+                        "continueOnFailure": {
+                          "value": false
+                        }
+                      }
+                    },
+                    "nextAction": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

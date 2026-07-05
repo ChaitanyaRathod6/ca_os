@@ -1,0 +1,186 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-26 Notice AI Draft Response",
+  "description": "Triggered via webhook with a notice_id. Reads notice details, looks up section references, uses LLM to draft a professional response, stores it in noticeResponseLog sheet, and returns the draft text.",
+  "tags": ["notices", "draft", "response", "llm", "webhook"],
+  "template": {
+    "displayName": "WF-26 Notice AI Draft Response",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Draft Response Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Notice by notice_id",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "664138993",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['notice_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Lookup Section References and Prepare Context",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "noticeRows": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.noticeRows || [];\n  const notice = rows[0] || {};\n\n  const sectionMap = {\n    'Sec 61': { act: 'CGST Act 2017', title: 'Scrutiny of Returns', summary: 'The proper officer may scrutinize the return and related particulars furnished by the registered person to verify correctness.' },\n    'Sec 73': { act: 'CGST Act 2017', title: 'Determination of Tax (Non-Fraud)', summary: 'Notice for tax not paid or short paid or erroneously refunded or ITC wrongly availed for any reason other than fraud.' },\n    'Sec 74': { act: 'CGST Act 2017', title: 'Determination of Tax (Fraud/Willful)', summary: 'Notice involving fraud, willful misstatement, or suppression of facts.' },\n    'Sec 129': { act: 'CGST Act 2017', title: 'Detention, Seizure and Release', summary: 'Goods and conveyances in transit may be detained/seized for contravention.' },\n    'Sec 130': { act: 'CGST Act 2017', title: 'Confiscation of Goods/Conveyances', summary: 'Confiscation of goods and conveyances and levy of penalty.' },\n    'Sec 143(1)': { act: 'Income Tax Act 1961', title: 'Intimation After Processing Return', summary: 'Intimation sent by CPC after processing income tax return with adjustments.' },\n    'Sec 148': { act: 'Income Tax Act 1961', title: 'Reassessment Notice', summary: 'Notice before making assessment/reassessment of income escaping assessment.' },\n    'Sec 156': { act: 'Income Tax Act 1961', title: 'Notice of Demand', summary: 'Notice demanding payment of tax, interest, penalty or other amounts due.' }\n  };\n\n  const sectionKey = notice.section || '';\n  const sectionInfo = sectionMap[sectionKey] || { act: 'Relevant Act', title: sectionKey, summary: 'Refer to the specific section for applicability.' };\n\n  return {\n    notice_id: notice.id || '',\n    client: notice.client || '',\n    noticeType: notice.type || notice.noticeType || '',\n    section: sectionKey,\n    act: sectionInfo.act,\n    sectionTitle: sectionInfo.title,\n    sectionSummary: sectionInfo.summary,\n    dueDate: notice.dueDate || '',\n    details: notice.details || ''\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Draft Notice Response",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a practicing Chartered Accountant in India. Draft a professional reply to a tax notice received from the department. The response should be formal, cite the relevant section, and address the specific issue raised.\n\n--- NOTICE DETAILS ---\nClient: {{step_2['client']}}\nNotice Type: {{step_2['noticeType']}}\nSection: {{step_2['section']}} of {{step_2['act']}}\nSection Title: {{step_2['sectionTitle']}}\nSection Summary: {{step_2['sectionSummary']}}\nDue Date: {{step_2['dueDate']}}\nIssue: {{step_2['details']}}\n\nDraft a response letter with:\n1. Header with Date, To (The Assessing Officer), From (CA Firm), Subject\n2. Reference to the notice number and section\n3. Facts of the case (use the issue details provided)\n4. Legal position and submission\n5. Prayer/Relief sought\n6. Declaration\n\nKeep it professional and legally sound. Write the full response below.",
+                "temperature": 0.4,
+                "maxTokens": "2000"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Store Draft in noticeResponseLog",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "noticeResponseLog",
+                  "values": {
+                    "notice_id": "{{step_2['notice_id']}}",
+                    "client": "{{step_2['client']}}",
+                    "section": "{{step_2['section']}}",
+                    "draft_text": "{{step_3['data']['response']}}",
+                    "status": "drafted",
+                    "created_at": "{{step_2['created_at'] || ''}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "notice_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Notice ID", "defaultValue": "" },
+                      "client": { "type": "SHORT_TEXT", "required": false, "displayName": "Client", "defaultValue": "" },
+                      "section": { "type": "SHORT_TEXT", "required": false, "displayName": "Section", "defaultValue": "" },
+                      "draft_text": { "type": "LONG_TEXT", "required": false, "displayName": "Draft Text", "defaultValue": "" },
+                      "status": { "type": "SHORT_TEXT", "required": false, "displayName": "Status", "defaultValue": "" },
+                      "created_at": { "type": "SHORT_TEXT", "required": false, "displayName": "Created At", "defaultValue": "" }
+                    }
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Return Draft Text",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "notice_id": "{{step_2['notice_id']}}",
+                      "draft": "{{step_3['data']['response']}}",
+                      "section": "{{step_2['section']}}",
+                      "status": "drafted"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

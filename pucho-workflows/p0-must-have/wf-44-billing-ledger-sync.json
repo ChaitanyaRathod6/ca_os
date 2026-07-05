@@ -1,0 +1,210 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-44 Billing Ledger Sync",
+  "description": "Runs on the 1st of every month at 8 AM IST. Reads service subscriptions, firm billing rates, and clients. Code computes monthly billing per client. Loops through results and inserts into billingLedger sheet. Sends WhatsApp summary to partner.",
+  "tags": ["billing", "ledger", "monthly", "sync", "schedule"],
+  "template": {
+    "displayName": "WF-44 Billing Ledger Sync",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "1st of Every Month at 8 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_month",
+        "input": {
+          "day_of_the_month": 1,
+          "hour_of_the_day": 8,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Service Subscriptions",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "1913334534",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Firm Billing Rates",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "110651398",
+              "limit": 100
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Read Clients",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "501268765",
+                "limit": 1000
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "limit": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Compute Monthly Billing Per Client",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "subscriptions": "{{step_1['data']}}",
+                  "billingRates": "{{step_2['data']}}",
+                  "clients": "{{step_3['data']}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const subs = inputs.subscriptions || [];\n  const rates = inputs.billingRates || [];\n  const clients = inputs.clients || [];\n  const rateMap = {};\n  for (const r of rates) rateMap[(r.service_name || r.serviceName || '').toLowerCase()] = parseFloat(r.monthly_rate || r.rate || 0);\n  const clientMap = {};\n  for (const c of clients) clientMap[(c.id || c.clientId || '')] = c;\n  const billing = [];\n  let totalBilled = 0;\n  const monthYear = new Date().toISOString().slice(0, 7);\n  for (const sub of subs) {\n    if (sub.status === 'cancelled' || sub.status === 'expired') continue;\n    const svc = (sub.service_name || sub.serviceName || '').toLowerCase();\n    const rate = rateMap[svc] || 0;\n    const amount = parseFloat(sub.custom_rate || sub.customRate || rate || 0);\n    const clientId = sub.client_id || sub.clientId || '';\n    const client = clientMap[clientId] || {};\n    const entry = {\n      billing_id: 'BLG-' + monthYear + '-' + clientId + '-' + Math.floor(Math.random() * 10000),\n      client_id: clientId,\n      client_name: client.name || client.clientName || 'Unknown',\n      service: sub.service_name || sub.serviceName || '',\n      amount: amount,\n      billing_month: monthYear,\n      status: 'pending',\n      created_at: new Date().toISOString()\n    };\n    totalBilled += amount;\n    billing.push(entry);\n  }\n  const partnerPhone = (clients[0] && clients[0].partnerPhone) || '';\n  const summary = '\\u{1F4B0} *MONTHLY BILLING SYNC*\\n' + monthYear + '\\nClients Billed: ' + billing.length + '\\nTotal: \\u20B9' + totalBilled.toLocaleString('en-IN') + '\\n\\u2014 CA Practice OS';\n  return { billing, totalBilled, billingCount: billing.length, monthYear, summary, partnerPhone };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "LOOP",
+                "displayName": "Loop Through Billing Entries",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "items": "{{step_4['billing']}}"
+                },
+                "firstLoopAction": {
+                  "name": "step_5a",
+                  "type": "PIECE",
+                  "displayName": "Insert Billing Ledger Entry",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                      "sheetId": "billingLedger",
+                      "values": {
+                        "billing_id": "{{step_5[loopItem]['billing_id']}}",
+                        "client_id": "{{step_5[loopItem]['client_id']}}",
+                        "client_name": "{{step_5[loopItem]['client_name']}}",
+                        "service": "{{step_5[loopItem]['service']}}",
+                        "amount": "{{step_5[loopItem]['amount']}}",
+                        "billing_month": "{{step_5[loopItem]['billing_month']}}",
+                        "status": "pending",
+                        "created_at": "{{step_5[loopItem]['created_at']}}"
+                      }
+                    },
+                    "pieceName": "@puchoaistudio/tool-google-sheets",
+                    "actionName": "insert_row",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "spreadsheetId": { "type": "MANUAL" },
+                      "sheetId": { "type": "MANUAL" },
+                      "values": { "type": "MANUAL", "schema": {} }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": true },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": null
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Send WhatsApp Summary to Partner",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "to": "91{{step_4['partnerPhone']}}",
+                      "text": "{{step_4['summary']}}"
+                    },
+                    "pieceName": "@puchoaistudio/tool-whatsapp",
+                    "actionName": "sendMessage",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "to": { "type": "MANUAL" },
+                      "text": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": true }
+                    }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

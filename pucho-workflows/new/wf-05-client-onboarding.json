@@ -1,0 +1,374 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-05 New Client Onboarding",
+  "description": "Triggered when CA staff adds a new client from the Clients page. Inserts client record into the clients sheet, creates an onboarding compliance item for the Compliance calendar, creates a Google Calendar entry for onboarding reminder, and sends a welcome WhatsApp message to the client using an LLM-drafted personalized message.",
+  "tags": [
+    "client",
+    "onboarding",
+    "whatsapp",
+    "calendar",
+    "webhook"
+  ],
+  "template": {
+    "displayName": "WF-05 New Client Onboarding",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When New Client Onboarding Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Insert Client into Google Sheets",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "as_string": false,
+            "first_row_headers": true,
+            "includeTeamDrives": false,
+            "values": {
+              "A": "{{trigger['body']['id']}}",
+              "B": "{{trigger['body']['name']}}",
+              "C": "{{trigger['body']['gstin']}}",
+              "D": "{{trigger['body']['pan']}}",
+              "E": "{{trigger['body']['nextDeadline']}}",
+              "F": "{{trigger['body']['openNotices']}}",
+              "G": "{{trigger['body']['services']}}",
+              "H": "{{trigger['body']['tallyStatus']}}",
+              "I": "{{trigger['body']['ownerPhone']}}",
+              "J": "{{trigger['body']['email']}}",
+              "K": "{{trigger['body']['address']}}",
+              "L": "{{trigger['body']['turnover']}}",
+              "M": "{{trigger['body']['createdAt']}}",
+              "N": "{{trigger['body']['updatedAt']}}"
+            }
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "insert_row",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": {
+              "type": "MANUAL"
+            },
+            "sheetId": {
+              "type": "MANUAL"
+            },
+            "as_string": {
+              "type": "MANUAL"
+            },
+            "first_row_headers": {
+              "type": "MANUAL"
+            },
+            "includeTeamDrives": {
+              "type": "MANUAL"
+            },
+            "values": {
+              "type": "MANUAL",
+              "schema": {}
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": true
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_compliance",
+          "type": "CODE",
+          "displayName": "Prepare Onboarding Compliance Item",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "body": "{{trigger['body']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const body = inputs.body || {};\n  const clientName = body.name || \"New Client\";\n  const clientId = body.id || \"\";\n  const today = new Date();\n  const dueDateObj = new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000);\n  const dueDate = dueDateObj.toISOString().split(\"T\")[0];\n  const now = today.toISOString().split(\"T\")[0];\n  return {\n    client: clientName,\n    clientId: clientId,\n    returnType: \"Onboarding\",\n    dueDate: dueDate,\n    status: \"pending\",\n    owner: \"\",\n    notes: \"New client onboarding - welcome call and document collection\",\n    createdAt: now,\n    updatedAt: now\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": false
+              },
+              "continueOnFailure": {
+                "value": true
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_compliance_insert",
+            "type": "PIECE",
+            "displayName": "Insert Onboarding Item into Compliance Sheet",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "397389916",
+                "as_string": false,
+                "first_row_headers": true,
+                "includeTeamDrives": false,
+                "values": {
+                  "A": "",
+                  "B": "{{step_compliance['client']}}",
+                  "C": "{{step_compliance['clientId']}}",
+                  "D": "{{step_compliance['returnType']}}",
+                  "E": "{{step_compliance['dueDate']}}",
+                  "F": "{{step_compliance['status']}}",
+                  "G": "{{step_compliance['owner']}}",
+                  "H": "{{step_compliance['notes']}}",
+                  "I": "{{step_compliance['createdAt']}}",
+                  "J": "{{step_compliance['updatedAt']}}"
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "insert_row",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": {
+                  "type": "MANUAL"
+                },
+                "sheetId": {
+                  "type": "MANUAL"
+                },
+                "as_string": {
+                  "type": "MANUAL"
+                },
+                "first_row_headers": {
+                  "type": "MANUAL"
+                },
+                "includeTeamDrives": {
+                  "type": "MANUAL"
+                },
+                "values": {
+                  "type": "MANUAL",
+                  "schema": {}
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": true
+                },
+                "continueOnFailure": {
+                  "value": true
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_2",
+              "type": "CODE",
+              "displayName": "Prepare Calendar and WhatsApp Data",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "body": "{{trigger['body']}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const body = inputs.body || {};\n  const clientName = body.name || 'New Client';\n  const ownerPhone = body.ownerPhone || body.phone || '';\n  const contactPerson = body.contact_person || body.name || '';\n  const serviceList = Array.isArray(body.services) ? body.services.join(', ') : (body.services || '').replace(/;/g, ', ');\n\n  const today = new Date();\n  const reminderDate = new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString();\n\n  return {\n    client_name: clientName,\n    owner_phone: ownerPhone,\n    contact_person: contactPerson,\n    services: serviceList,\n    calendar_event: {\n      summary: 'Onboarding Follow-up: ' + clientName,\n      description: 'Follow up with ' + clientName + ' regarding services: ' + serviceList,\n      start: reminderDate,\n      end: new Date(new Date(reminderDate).getTime() + 3600000).toISOString()\n    }\n  };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "nextAction": {
+                "name": "step_3",
+                "type": "PIECE",
+                "displayName": "Create Google Calendar Reminder",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "summary": "{{step_2['calendar_event']['summary']}}",
+                    "description": "{{step_2['calendar_event']['description']}}",
+                    "start_date": "{{step_2['calendar_event']['start']}}",
+                    "end_date": "{{step_2['calendar_event']['end']}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-calendar",
+                  "actionName": "create_event",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "summary": {
+                      "type": "MANUAL"
+                    },
+                    "description": {
+                      "type": "MANUAL"
+                    },
+                    "start_date": {
+                      "type": "MANUAL"
+                    },
+                    "end_date": {
+                      "type": "MANUAL"
+                    }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": {
+                      "value": false
+                    },
+                    "continueOnFailure": {
+                      "value": true
+                    }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_4",
+                  "type": "PIECE",
+                  "displayName": "LLM Draft Welcome WhatsApp Message",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "model": "gpt-4o",
+                      "query": "You are a CA firm assistant onboarding a new client. Draft a warm, professional WhatsApp welcome message in 3-4 lines. Introduce the firm, confirm the services they signed up for, and mention that someone will follow up in 3 days.\n\nClient Name: {{step_2['contact_person']}}\nServices: {{step_2['services']}}\n\nWrite ONLY the message. No signatures, no markdown. Friendly professional tone.",
+                      "temperature": 0.7,
+                      "maxTokens": "500"
+                    },
+                    "pieceName": "@puchoaistudio/tool-llm-ai",
+                    "actionName": "askLlm",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "model": {
+                        "type": "MANUAL"
+                      },
+                      "query": {
+                        "type": "MANUAL"
+                      },
+                      "temperature": {
+                        "type": "MANUAL"
+                      },
+                      "maxTokens": {
+                        "type": "MANUAL"
+                      }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": {
+                        "value": false
+                      },
+                      "continueOnFailure": {
+                        "value": true
+                      }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_5",
+                    "type": "PIECE",
+                    "displayName": "Send WhatsApp to Client",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "to": "{{step_2['owner_phone']}}",
+                        "text": "{{step_4['data']['response']}}"
+                      },
+                      "pieceName": "@puchoaistudio/tool-whatsapp",
+                      "actionName": "sendMessage",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "to": {
+                          "type": "MANUAL"
+                        },
+                        "text": {
+                          "type": "MANUAL"
+                        }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": {
+                          "value": true
+                        },
+                        "continueOnFailure": {
+                          "value": true
+                        }
+                      }
+                    },
+                    "nextAction": {
+                      "name": "step_6",
+                      "type": "PIECE",
+                      "displayName": "Return Success Response",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "input": {
+                          "auth": "",
+                          "responseType": "json",
+                          "fields": {
+                            "success": true,
+                            "client_id": "{{trigger['body']['id']}}",
+                            "client_name": "{{step_2['client_name']}}",
+                            "message": "Client onboarded successfully"
+                          },
+                          "respond": "stop"
+                        },
+                        "pieceName": "@puchoaistudio/tool-webhook",
+                        "actionName": "return_response",
+                        "pieceVersion": "^2.0.0",
+                        "propertySettings": {
+                          "responseType": {
+                            "type": "MANUAL"
+                          },
+                          "fields": {
+                            "type": "MANUAL",
+                            "schema": {}
+                          },
+                          "respond": {
+                            "type": "MANUAL"
+                          }
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": {
+                          "retryOnFailure": {
+                            "value": false
+                          },
+                          "continueOnFailure": {
+                            "value": false
+                          }
+                        }
+                      },
+                      "nextAction": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

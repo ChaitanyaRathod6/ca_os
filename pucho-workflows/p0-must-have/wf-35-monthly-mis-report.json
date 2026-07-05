@@ -1,0 +1,386 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-35 Monthly MIS Report Generation",
+  "description": "Runs on the 1st of every month at 7 AM IST. Reads clients, filters Tally-connected clients, queries Tally for per-client P&L/Balance Sheet data via ask_tally_template, reads complianceItems, invoices, firmBilling, and notices. Code node compiles all KPIs including Tally financials. LLM generates executive MIS report. Saves to Google Drive and sends WhatsApp link to partner.",
+  "tags": ["mis", "monthly", "report", "kpi", "partner", "tally"],
+  "template": {
+    "displayName": "WF-35 Monthly MIS Report Generation",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "1st of Every Month at 7 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_month",
+        "input": {
+          "day_of_month": 1,
+          "hour": 7,
+          "minute": 0,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read All Clients",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "limit": 1000
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_1a",
+          "type": "CODE",
+          "displayName": "Filter Tally-Connected Clients",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "clients": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const clients = inputs.clients || [];\n  const now = new Date();\n  const period = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 7);\n  const connected = clients\n    .filter(r => (r.tallyStatus || r.tally_status || '').toLowerCase() === 'connected')\n    .filter(r => r.gstin && r.gstin.length >= 15)\n    .map(r => ({ id: r.id || '', name: r.name || '', gstin: r.gstin }));\n  return { connected_clients: connected, period: period, count: connected.length };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_1b",
+            "type": "LOOP",
+            "displayName": "For Each Tally-Connected Client",
+            "valid": true,
+            "skip": false,
+            "settings": { "items": "{{step_1a['connected_clients']}}" },
+            "firstLoopAction": {
+              "name": "step_1b_i",
+              "type": "PIECE",
+              "displayName": "Query Tally for P&L and Balance Sheet",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "tallyconnection": "",
+                  "template": "",
+                  "variables": {
+                    "gstin": "{{step_1b['item']['gstin']}}",
+                    "period": "{{step_1a['period']}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-tallyconnection",
+                "actionName": "ask_tally_template",
+                "pieceVersion": "^2.1.5",
+                "propertySettings": {
+                  "tallyconnection": { "type": "MANUAL" },
+                  "template": { "type": "MANUAL" },
+                  "variables": { "type": "MANUAL", "schema": {} }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_1b_ii",
+                "type": "CODE",
+                "displayName": "Parse Tally Financial Response",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "tallyData": "{{step_1b_i['data']}}",
+                    "client_id": "{{step_1b['item']['id']}}",
+                    "client_name": "{{step_1b['item']['name']}}",
+                    "period": "{{step_1a['period']}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const t = inputs.tallyData || '';\n  const clientId = inputs.client_id || '';\n  const clientName = inputs.client_name || '';\n  const period = inputs.period || '';\n  let data = {};\n  try { data = JSON.parse(t); } catch (e) {\n    const m = t.match(/\\{[\\s\\S]*\\}/);\n    try { data = JSON.parse(m ? m[0] : '{}'); } catch (e2) {}\n  }\n  const revenue = Number(data.revenue || data.total_revenue || data.grossRevenue || data.totalRevenue || 0);\n  const expenses = Number(data.expenses || data.total_expenses || data.totalExpenses || 0);\n  const netProfit = revenue - expenses;\n  const netMargin = revenue > 0 ? Math.round((netProfit / revenue) * 10000) / 100 : 0;\n  const debtors = Number(data.debtors || data.sundry_debtors || data.sundryDebtors || data.totalDebtors || 0);\n  const creditors = Number(data.creditors || data.sundry_creditors || data.sundryCreditors || data.totalCreditors || 0);\n  const cashBalance = Number(data.cash_balance || data.cashBalance || data.bank_balance || data.bankBalance || 0);\n  const stockValue = Number(data.stock_value || data.stockValue || data.inventory || data.closingStock || 0);\n  return {\n    client_id: clientId,\n    client_name: clientName,\n    period: period,\n    revenue: revenue,\n    expenses: expenses,\n    netProfit: netProfit,\n    netMargin: netMargin,\n    debtors: debtors,\n    creditors: creditors,\n    cashBalance: cashBalance,\n    stockValue: stockValue\n  };\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": null
+              }
+            },
+            "nextAction": {
+              "name": "step_1c",
+              "type": "CODE",
+              "displayName": "Aggregate All Tally Financial Results",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "loopResults": "{{step_1b}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const loops = inputs.loopResults || [];\n  let totalRevenue = 0, totalExpenses = 0, totalNetProfit = 0;\n  let totalDebtors = 0, totalCreditors = 0, totalCash = 0, totalStock = 0;\n  let perClient = [];\n  loops.forEach(loop => {\n    const d = (loop && loop.step_1b_ii) ? loop.step_1b_ii : {};\n    totalRevenue += d.revenue || 0;\n    totalExpenses += d.expenses || 0;\n    totalNetProfit += d.netProfit || 0;\n    totalDebtors += d.debtors || 0;\n    totalCreditors += d.creditors || 0;\n    totalCash += d.cashBalance || 0;\n    totalStock += d.stockValue || 0;\n    perClient.push({\n      client_name: d.client_name || '',\n      revenue: d.revenue || 0,\n      expenses: d.expenses || 0,\n      netProfit: d.netProfit || 0,\n      netMargin: d.netMargin || 0,\n      debtors: d.debtors || 0,\n      creditors: d.creditors || 0,\n      cashBalance: d.cashBalance || 0,\n      stockValue: d.stockValue || 0\n    });\n  });\n  const avgNetMargin = perClient.length > 0 ? Math.round((perClient.reduce((sum, c) => sum + c.netMargin, 0) / perClient.length) * 100) / 100 : 0;\n  const workingCapital = totalDebtors + totalCash + totalStock - totalCreditors;\n  return {\n    totalRevenue: totalRevenue,\n    totalExpenses: totalExpenses,\n    totalNetProfit: totalNetProfit,\n    avgNetMargin: avgNetMargin,\n    totalDebtors: totalDebtors,\n    totalCreditors: totalCreditors,\n    totalCash: totalCash,\n    totalStock: totalStock,\n    workingCapital: workingCapital,\n    clientCount: perClient.length,\n    perClient: perClient\n  };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_2",
+                "type": "PIECE",
+                "displayName": "Read Compliance Items",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": "397389916",
+                    "limit": 1000
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "get_all_rows",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": { "type": "MANUAL" },
+                    "sheetId": { "type": "MANUAL" },
+                    "limit": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": true },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_3",
+                  "type": "PIECE",
+                  "displayName": "Read All Invoices",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                      "sheetId": "97546527",
+                      "limit": 1000
+                    },
+                    "pieceName": "@puchoaistudio/tool-google-sheets",
+                    "actionName": "get_all_rows",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "spreadsheetId": { "type": "MANUAL" },
+                      "sheetId": { "type": "MANUAL" },
+                      "limit": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": true },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_4",
+                    "type": "PIECE",
+                    "displayName": "Read Firm Billing Data",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                        "sheetId": "110651398",
+                        "limit": 500
+                      },
+                      "pieceName": "@puchoaistudio/tool-google-sheets",
+                      "actionName": "get_all_rows",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "spreadsheetId": { "type": "MANUAL" },
+                        "sheetId": { "type": "MANUAL" },
+                        "limit": { "type": "MANUAL" }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": true },
+                        "continueOnFailure": { "value": false }
+                      }
+                    },
+                    "nextAction": {
+                      "name": "step_5",
+                      "type": "PIECE",
+                      "displayName": "Read Notices Data",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "input": {
+                          "auth": "",
+                          "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                          "sheetId": "664138993",
+                          "limit": 1000
+                        },
+                        "pieceName": "@puchoaistudio/tool-google-sheets",
+                        "actionName": "get_all_rows",
+                        "pieceVersion": "^2.0.0",
+                        "propertySettings": {
+                          "spreadsheetId": { "type": "MANUAL" },
+                          "sheetId": { "type": "MANUAL" },
+                          "limit": { "type": "MANUAL" }
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": {
+                          "retryOnFailure": { "value": true },
+                          "continueOnFailure": { "value": false }
+                        }
+                      },
+                      "nextAction": {
+                        "name": "step_6",
+                        "type": "CODE",
+                        "displayName": "Compile All KPIs Including Tally Financials",
+                        "valid": true,
+                        "skip": false,
+                        "settings": {
+                          "input": {
+                            "clients": "{{step_1['data']}}",
+                            "compliance": "{{step_2['data']}}",
+                            "invoices": "{{step_3['data']}}",
+                            "billing": "{{step_4['data']}}",
+                            "notices": "{{step_5['data']}}",
+                            "tallyData": "{{step_1c['data']}}"
+                          },
+                          "sourceCode": {
+                            "code": "export const code = async (inputs) => {\n  const clients = inputs.clients || [];\n  const compliance = inputs.compliance || [];\n  const invoices = inputs.invoices || [];\n  const billing = inputs.billing || [];\n  const notices = inputs.notices || [];\n  const tally = inputs.tallyData || {};\n\n  const now = new Date();\n  const lastMonthStr = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 7);\n  const monthName = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });\n\n  const activeClients = clients.filter(c => { const s = (c.status || '').toLowerCase(); return s === 'active' || s === 'onboarding' || s === ''; });\n  const totalClients = activeClients.length;\n\n  let totalFiled = 0, totalPending = 0, totalOverdue = 0;\n  for (const c of compliance) {\n    const s = (c.status || c.filingStatus || '').toLowerCase();\n    if (s === 'filed' || s === 'completed') totalFiled++;\n    else if (s === 'overdue') totalOverdue++;\n    else totalPending++;\n  }\n  const totalCompliance = compliance.length;\n  const filingRate = totalCompliance > 0 ? Math.round((totalFiled / totalCompliance) * 100) : 0;\n\n  let lastMonthInvoiced = 0, totalInvoiced = 0, totalCollected = 0, totalOutstanding = 0;\n  for (const inv of invoices) {\n    const amt = Number(inv.total || inv.amount || 0);\n    totalInvoiced += amt;\n    const s = (inv.status || '').toLowerCase();\n    if (s === 'paid') totalCollected += amt;\n    else if (s !== 'cancelled') totalOutstanding += amt;\n    if ((inv.invoice_date || '').startsWith(lastMonthStr)) lastMonthInvoiced += amt;\n  }\n\n  let revenue = 0;\n  for (const b of billing) {\n    revenue += Number(b.totalInvoice || b.amount || b.revenue || 0);\n  }\n\n  let noticesResolved = 0, noticesOpen = 0;\n  for (const n of notices) {\n    const s = (n.status || '').toLowerCase();\n    if (s === 'resolved' || s === 'closed') noticesResolved++;\n    else if (s === 'new' || s === 'open' || s === 'in_review' || s === 'drafted' || s === 'in_progress') noticesOpen++;\n  }\n  const noticesTotal = notices.length;\n  const collectionRate = totalInvoiced > 0 ? Math.round((totalCollected / totalInvoiced) * 100) : 0;\n\n  const tallyTotalRevenue = tally.totalRevenue || 0;\n  const tallyTotalExpenses = tally.totalExpenses || 0;\n  const tallyNetProfit = tally.totalNetProfit || 0;\n  const tallyAvgMargin = tally.avgNetMargin || 0;\n  const tallyDebtors = tally.totalDebtors || 0;\n  const tallyCreditors = tally.totalCreditors || 0;\n  const tallyCash = tally.totalCash || 0;\n  const tallyStock = tally.totalStock || 0;\n  const tallyWorkingCapital = tally.workingCapital || 0;\n  const tallyClientCount = tally.clientCount || 0;\n\n  return {\n    month: monthName,\n    totalClients: totalClients,\n    totalCompliance: totalCompliance,\n    totalFiled: totalFiled,\n    totalPending: totalPending,\n    totalOverdue: totalOverdue,\n    filingRate: filingRate,\n    totalInvoiced: totalInvoiced,\n    lastMonthInvoiced: lastMonthInvoiced,\n    totalCollected: totalCollected,\n    totalOutstanding: totalOutstanding,\n    collectionRate: collectionRate,\n    revenue: revenue,\n    noticesTotal: noticesTotal,\n    noticesResolved: noticesResolved,\n    noticesOpen: noticesOpen,\n    tallyRevenue: tallyTotalRevenue,\n    tallyExpenses: tallyTotalExpenses,\n    tallyNetProfit: tallyNetProfit,\n    tallyMargin: tallyAvgMargin,\n    tallyDebtors: tallyDebtors,\n    tallyCreditors: tallyCreditors,\n    tallyCash: tallyCash,\n    tallyStock: tallyStock,\n    tallyWorkingCapital: tallyWorkingCapital,\n    tallyClients: tallyClientCount\n  };\n};",
+                            "packageJson": "{}"
+                          },
+                          "sampleData": {},
+                          "errorHandlingOptions": {
+                            "retryOnFailure": { "value": false },
+                            "continueOnFailure": { "value": false }
+                          }
+                        },
+                        "nextAction": {
+                          "name": "step_7",
+                          "type": "PIECE",
+                          "displayName": "LLM Generate Executive MIS Report",
+                          "valid": true,
+                          "skip": false,
+                          "settings": {
+                            "input": {
+                              "auth": "",
+                              "model": "gpt-4o",
+                              "query": "You are a CA firm analyst preparing the monthly MIS report for the partners. Based on the KPIs below, write a professional executive summary. Include: 1) Key highlights and trends, 2) Revenue analysis (firm billing + Tally client financials), 3) Compliance performance, 4) Financial health from Tally (P&L, working capital, debtors/creditors), 5) Areas needing attention, 6) Recommendations. Keep it concise but comprehensive. Use plain text, no markdown.\n\nMonth: {{step_6['month']}}\nTotal Active Clients: {{step_6['totalClients']}}\nTotal Compliance Tasks: {{step_6['totalCompliance']}}\nFiled/Completed: {{step_6['totalFiled']}} ({{step_6['filingRate']}}%)\nPending: {{step_6['totalPending']}}, Overdue: {{step_6['totalOverdue']}}\nTotal Invoiced: Rs. {{step_6['totalInvoiced']}}\nLast Month Invoiced: Rs. {{step_6['lastMonthInvoiced']}}\nTotal Collected: Rs. {{step_6['totalCollected']}} ({{step_6['collectionRate']}}%)\nOutstanding: Rs. {{step_6['totalOutstanding']}}\nFirm Revenue: Rs. {{step_6['revenue']}}\nTotal Notices: {{step_6['noticesTotal']}}, Resolved: {{step_6['noticesResolved']}}, Open: {{step_6['noticesOpen']}}\n\n--- Tally Client Financials ({{step_6['tallyClients']}} connected clients) ---\nTotal Client Revenue: Rs. {{step_6['tallyRevenue']}}\nTotal Client Expenses: Rs. {{step_6['tallyExpenses']}}\nNet Profit: Rs. {{step_6['tallyNetProfit']}}\nAverage Net Margin: {{step_6['tallyMargin']}}%\nTotal Debtors: Rs. {{step_6['tallyDebtors']}}\nTotal Creditors: Rs. {{step_6['tallyCreditors']}}\nCash/Bank Balance: Rs. {{step_6['tallyCash']}}\nClosing Stock: Rs. {{step_6['tallyStock']}}\nWorking Capital: Rs. {{step_6['tallyWorkingCapital']}}",
+                              "temperature": 0.5,
+                              "maxTokens": "2000"
+                            },
+                            "pieceName": "@puchoaistudio/tool-llm-ai",
+                            "actionName": "askLlm",
+                            "pieceVersion": "^2.0.0",
+                            "propertySettings": {
+                              "model": { "type": "MANUAL" },
+                              "query": { "type": "MANUAL" },
+                              "temperature": { "type": "MANUAL" },
+                              "maxTokens": { "type": "MANUAL" }
+                            },
+                            "sampleData": {},
+                            "errorHandlingOptions": {
+                              "retryOnFailure": { "value": true },
+                              "continueOnFailure": { "value": false }
+                            }
+                          },
+                          "nextAction": {
+                            "name": "step_8",
+                            "type": "PIECE",
+                            "displayName": "Create MIS Report in Google Drive",
+                            "valid": true,
+                            "skip": false,
+                            "settings": {
+                              "input": {
+                                "auth": "",
+                                "title": "MIS_Report_{{step_6['month']}}.txt",
+                                "file": "{{step_7['data']['response']}}",
+                                "folder_id": ""
+                              },
+                              "pieceName": "@puchoaistudio/tool-google-drive",
+                              "actionName": "upload_gdrive_file",
+                              "pieceVersion": "^2.0.0",
+                              "propertySettings": {
+                                "title": { "type": "MANUAL" },
+                                "file": { "type": "MANUAL" },
+                                "folder_id": { "type": "MANUAL" }
+                              },
+                              "sampleData": {},
+                              "errorHandlingOptions": {
+                                "retryOnFailure": { "value": false },
+                                "continueOnFailure": { "value": true }
+                              }
+                            },
+                            "nextAction": {
+                              "name": "step_9",
+                              "type": "PIECE",
+                              "displayName": "Send WhatsApp MIS Link to Partner",
+                              "valid": true,
+                              "skip": false,
+                              "settings": {
+                                "input": {
+                                  "auth": "",
+                                  "to": "91{{trigger['body']['partner_phone'] || '9876543210'}}",
+                                  "text": "\uD83D\uDCCA *MONTHLY MIS REPORT - {{step_6['month']}}*\n\n\u2705 Compliance Filing Rate: {{step_6['filingRate']}}%\n\uD83D\uDC65 Active Clients: {{step_6['totalClients']}}\n\uD83D\uDCB0 Firm Revenue: \u20B9{{step_6['revenue']}}\n\uD83D\uDCC8 Tally Revenue: \u20B9{{step_6['tallyRevenue']}}\n\uD83D\uDCB0 Net Profit: \u20B9{{step_6['tallyNetProfit']}} ({{step_6['tallyMargin']}}%)\n\uD83D\uDCB5 Outstanding: \u20B9{{step_6['totalOutstanding']}}\n\uD83D\uDCE8 Open Notices: {{step_6['noticesOpen']}}\n\n\uD83D\uDCC4 Full Report: {{step_8['data']['id'] || 'Check Google Drive'}}\n\n\uD83D\uDD0D Review in CA Practice OS > Reports"
+                                },
+                                "pieceName": "@puchoaistudio/tool-whatsapp",
+                                "actionName": "sendMessage",
+                                "pieceVersion": "^2.0.0",
+                                "propertySettings": {
+                                  "to": { "type": "MANUAL" },
+                                  "text": { "type": "MANUAL" }
+                                },
+                                "sampleData": {},
+                                "errorHandlingOptions": {
+                                  "retryOnFailure": { "value": false },
+                                  "continueOnFailure": { "value": true }
+                                }
+                              },
+                              "nextAction": null
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

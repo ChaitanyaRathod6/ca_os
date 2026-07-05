@@ -1,0 +1,180 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-29 Notice Due Escalation",
+  "description": "Runs every day at 9 AM IST. Reads all notices and identifies overdue notices and notices due within 2 days. Sends urgent WhatsApp alert to partner for imminent deadlines. Logs entry to auditLog.",
+  "tags": ["notice", "escalation", "deadline", "daily", "schedule"],
+  "template": {
+    "displayName": "WF-29 Notice Due Escalation",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Day at 9 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_day",
+        "input": {
+          "hour_of_the_day": 9,
+          "timezone": "Asia/Kolkata",
+          "run_on_weekends": false
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Get Current Date",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "timeFormat": "YYYY-MM-DD",
+            "timeZone": "Asia/Kolkata"
+          },
+          "pieceName": "@puchoaistudio/tool-date-helper",
+          "actionName": "get_current_date",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "timeFormat": { "type": "MANUAL" },
+            "timeZone": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read All Notices",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "664138993",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Identify Overdue & Imminent Notices",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "currentDate": "{{step_1['data']}}",
+                "notices": "{{step_2['data']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const today = inputs.currentDate || new Date().toISOString().split('T')[0];\n  const notices = inputs.notices || [];\n  const todayDate = new Date(today);\n  const overdue = [];\n  const imminent = [];\n  for (const n of notices) {\n    if (n.status === 'responded' || n.status === 'resolved' || n.status === 'closed') continue;\n    const dueDate = new Date(n.dueDate || n.due_date || n.deadline);\n    if (isNaN(dueDate.getTime())) continue;\n    const diffDays = Math.ceil((dueDate - todayDate) / (1000 * 60 * 60 * 24));\n    if (diffDays < 0) { n.daysOverdue = Math.abs(diffDays); overdue.push(n); }\n    else if (diffDays <= 2) { n.daysUntilDue = diffDays; imminent.push(n); }\n  }\n  let message = '';\n  let hasAlert = false;\n  if (overdue.length > 0) {\n    hasAlert = true;\n    message += '\\u{1F534} *NOTICE ESCALATION - OVERDUE* (' + overdue.length + ')\\n';\n    for (const n of overdue.slice(0, 5)) {\n      message += '  \\u2022 ' + (n.clientName || n.client || 'Client') + ' - ' + (n.noticeType || n.type || 'Notice') + ' - ' + n.daysOverdue + 'd overdue (' + (n.assignee || 'Unassigned') + ')\\n';\n    }\n    if (overdue.length > 5) message += '  \\u2022 ... and ' + (overdue.length - 5) + ' more\\n';\n  }\n  if (imminent.length > 0) {\n    hasAlert = true;\n    message += '\\n\\u{1F7E0} *DUE WITHIN 2 DAYS* (' + imminent.length + ')\\n';\n    for (const n of imminent.slice(0, 5)) {\n      message += '  \\u2022 ' + (n.clientName || n.client || 'Client') + ' - ' + (n.noticeType || n.type || 'Notice') + ' - in ' + n.daysUntilDue + 'd (' + (n.assignee || 'Unassigned') + ')\\n';\n    }\n    if (imminent.length > 5) message += '  \\u2022 ... and ' + (imminent.length - 5) + ' more\\n';\n  }\n  if (!hasAlert) message = '\\u2705 No urgent notice deadlines today.';\n  message += '\\n\\u2014 CA Practice OS';\n  return { overdueCount: overdue.length, imminentCount: imminent.length, hasAlert, message, partnerPhone: '919876543210', today };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Send WhatsApp Escalation Alert",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "to": "{{step_3['partnerPhone']}}",
+                  "text": "{{step_3['message']}}"
+                },
+                "pieceName": "@puchoaistudio/tool-whatsapp",
+                "actionName": "sendMessage",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "to": { "type": "MANUAL" },
+                  "text": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Log to Audit Sheet",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": "auditLog",
+                    "values": {
+                      "timestamp": "{{step_3['today']}}",
+                      "workflow_id": "WF-29",
+                      "action": "notice_escalation",
+                      "entity_type": "notice_summary",
+                      "entity_id": "daily",
+                      "old_value": "",
+                      "new_value": "Overdue:{{step_3['overdueCount']}},Imminent:{{step_3['imminentCount']}}",
+                      "user": "system"
+                    }
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "insert_row",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": { "type": "MANUAL" },
+                    "sheetId": { "type": "MANUAL" },
+                    "values": {
+                      "type": "MANUAL",
+                      "schema": {
+                        "timestamp": { "type": "SHORT_TEXT", "required": false, "displayName": "Timestamp", "defaultValue": "" },
+                        "workflow_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Workflow ID", "defaultValue": "" },
+                        "action": { "type": "SHORT_TEXT", "required": false, "displayName": "Action", "defaultValue": "" },
+                        "entity_type": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity Type", "defaultValue": "" },
+                        "entity_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity ID", "defaultValue": "" },
+                        "old_value": { "type": "SHORT_TEXT", "required": false, "displayName": "Old Value", "defaultValue": "" },
+                        "new_value": { "type": "SHORT_TEXT", "required": false, "displayName": "New Value", "defaultValue": "" },
+                        "user": { "type": "SHORT_TEXT", "required": false, "displayName": "User", "defaultValue": "" }
+                      }
+                    }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

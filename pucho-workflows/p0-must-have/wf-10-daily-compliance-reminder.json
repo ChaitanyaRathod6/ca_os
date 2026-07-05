@@ -1,0 +1,227 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-10 Daily Compliance Overdue Detection & Reminder",
+  "description": "Runs every morning at 8 AM IST. Reads all compliance items, categorizes them as overdue/urgent/upcoming, and sends a WhatsApp morning brief to the CA partner.",
+  "tags": ["compliance", "daily", "whatsapp", "reminder"],
+  "template": {
+    "displayName": "WF-10 Daily Compliance Overdue Detection & Reminder",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Day at 8 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_day",
+        "input": {
+          "hour_of_the_day": 8,
+          "timezone": "Asia/Kolkata",
+          "run_on_weekends": true
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Get Current Date",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "timeFormat": "YYYY-MM-DD",
+            "timeZone": "Asia/Kolkata"
+          },
+          "pieceName": "@puchoaistudio/tool-date-helper",
+          "actionName": "get_current_date",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "timeFormat": { "type": "MANUAL" },
+            "timeZone": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read All Compliance Items",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "397389916",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Categorize Compliance Items",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "currentDate": "{{step_1['data']}}",
+                "allRows": "{{step_2['data']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const today = inputs.currentDate || new Date().toISOString().split('T')[0];\n  const H = ['id','client','clientid','returntype','duedate','status','owner','notes','createdat','updatedat'];\n  const zip = (r,h) => { if (!Array.isArray(r)) return r; const o = {}; h.forEach((k,i) => { o[k] = r[i] !== undefined ? r[i] : ''; }); return o; };\n  const rows = (inputs.allRows || []).map(r => zip(r, H));\n\n  const overdue = [];\n  const urgent = [];\n  const upcoming = [];\n  const filed = [];\n\n  const todayDate = new Date(today);\n\n  for (const row of rows) {\n    if (row.status === 'filed' || row.status === 'Filed') {\n      filed.push(row);\n      continue;\n    }\n\n    const dueDate = new Date(row.duedate);\n    const diffDays = Math.ceil((dueDate - todayDate) / (1000 * 60 * 60 * 24));\n\n    if (diffDays < 0) {\n      row.daysOverdue = Math.abs(diffDays);\n      overdue.push(row);\n    } else if (diffDays <= 3) {\n      row.daysUntilDue = diffDays;\n      urgent.push(row);\n    } else if (diffDays <= 7) {\n      row.daysUntilDue = diffDays;\n      upcoming.push(row);\n    }\n  }\n\n  return { overdue, urgent, upcoming, filedCount: filed.length, total: rows.length };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Read Firm Settings",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "1952093758",
+                  "limit": 10
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "get_all_rows",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "limit": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "CODE",
+                "displayName": "Format Morning Brief Message",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "categorized": "{{step_3}}",
+                    "firmSettings": "{{step_4['data']}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const cat = inputs.categorized || {};\n  const overdue = cat.overdue || [];\n  const urgent = cat.urgent || [];\n  const upcoming = cat.upcoming || [];\n\n  const settings = (inputs.firmSettings && inputs.firmSettings[0]) || {};\n  const partnerPhone = settings.ownerPhone || settings.phone || settings.partnerPhone || '919876543210';\n  const firmName = settings.firmName || settings.name || 'CA Practice';\n\n  let message = `\\u{1F31E} *Good Morning, ${firmName} Team!*\\n`;\n  message += `\\u{1F4C5} Compliance Brief for Today\\n`;\n  message += `\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\n`;\n\n  if (overdue.length > 0) {\n    message += `\\n\\u{1F534} *OVERDUE (${overdue.length})* - Action Required\\n`;\n    for (const item of overdue.slice(0, 5)) {\n      message += `  \\u2022 ${item.client} - ${item.returnType} - ${item.daysOverdue}d overdue (${item.owner || 'Unassigned'})\\n`;\n    }\n    if (overdue.length > 5) message += `  \\u2022 ... and ${overdue.length - 5} more\\n`;\n  }\n\n  if (urgent.length > 0) {\n    message += `\\n\\u{1F7E0} *DUE IN 3 DAYS (${urgent.length})*\\n`;\n    for (const item of urgent.slice(0, 5)) {\n      message += `  \\u2022 ${item.client} - ${item.returnType} - in ${item.daysUntilDue}d (${item.owner || 'Unassigned'})\\n`;\n    }\n    if (urgent.length > 5) message += `  \\u2022 ... and ${urgent.length - 5} more\\n`;\n  }\n\n  if (upcoming.length > 0) {\n    message += `\\n\\u{1F7E1} *DUE THIS WEEK (${upcoming.length})*\\n`;\n    for (const item of upcoming.slice(0, 3)) {\n      message += `  \\u2022 ${item.client} - ${item.returnType} - in ${item.daysUntilDue}d\\n`;\n    }\n    if (upcoming.length > 3) message += `  \\u2022 ... and ${upcoming.length - 3} more\\n`;\n  }\n\n  if (overdue.length === 0 && urgent.length === 0 && upcoming.length === 0) {\n    message += `\\n\\u2705 All compliance items are on track. Nothing is overdue or due this week.\\n`;\n  }\n\n  message += `\\n\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\n`;\n  message += `\\u{1F4CA} Total: ${cat.total || 0} items | Filed: ${cat.filedCount || 0} | Pending: ${overdue.length + urgent.length + upcoming.length}\\n`;\n  message += `\\u{1F916} Auto-generated by CA Practice OS`;\n\n  return { message, partnerPhone, overdueCount: overdue.length, urgentCount: urgent.length, upcomingCount: upcoming.length };\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Send WhatsApp Morning Brief",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "to": "{{step_5['partnerPhone']}}",
+                      "text": "{{step_5['message']}}"
+                    },
+                    "pieceName": "@puchoaistudio/tool-whatsapp",
+                    "actionName": "sendMessage",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "to": { "type": "MANUAL" },
+                      "text": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": true }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Log to Audit Sheet",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                        "sheetId": "1475005181",
+                        "values": {
+                          "timestamp": "{{step_1['data']}}",
+                          "workflow_id": "WF-10",
+                          "action": "compliance_brief_sent",
+                          "entity_type": "compliance_summary",
+                          "entity_id": "daily",
+                          "old_value": "",
+                          "new_value": "Overdue:{{step_5['overdueCount']}},Urgent:{{step_5['urgentCount']}},Upcoming:{{step_5['upcomingCount']}}",
+                          "user": "system"
+                        }
+                      },
+                      "pieceName": "@puchoaistudio/tool-google-sheets",
+                      "actionName": "insert_row",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "spreadsheetId": { "type": "MANUAL" },
+                        "sheetId": { "type": "MANUAL" },
+                        "values": { "type": "MANUAL", "schema": {
+                          "timestamp": { "type": "SHORT_TEXT", "required": false, "displayName": "Timestamp", "defaultValue": "" },
+                          "workflow_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Workflow ID", "defaultValue": "" },
+                          "action": { "type": "SHORT_TEXT", "required": false, "displayName": "Action", "defaultValue": "" },
+                          "entity_type": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity Type", "defaultValue": "" },
+                          "entity_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity ID", "defaultValue": "" },
+                          "old_value": { "type": "SHORT_TEXT", "required": false, "displayName": "Old Value", "defaultValue": "" },
+                          "new_value": { "type": "SHORT_TEXT", "required": false, "displayName": "New Value", "defaultValue": "" },
+                          "user": { "type": "SHORT_TEXT", "required": false, "displayName": "User", "defaultValue": "" }
+                        } }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": false },
+                        "continueOnFailure": { "value": true }
+                      }
+                    },
+                    "nextAction": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

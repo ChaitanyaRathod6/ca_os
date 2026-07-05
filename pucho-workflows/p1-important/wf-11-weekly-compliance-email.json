@@ -1,0 +1,136 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-11 Weekly Compliance Summary Email",
+  "description": "Runs every Monday at 8 AM IST. Reads all compliance items, categorizes by status (filed, pending, overdue) grouped by client, uses LLM to generate a summary email, and sends it via Gmail to the partner.",
+  "tags": ["compliance", "weekly", "email", "summary", "gmail"],
+  "template": {
+    "displayName": "WF-11 Weekly Compliance Summary Email",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Monday at 8 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_week",
+        "input": {
+          "day_of_the_week": 1,
+          "hour_of_the_day": 8,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Compliance Items",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "397389916",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Categorize Compliance by Client and Status",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "complianceRows": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.complianceRows || [];\n  const now = new Date();\n  const clientMap = {};\n  let totalFiled = 0, totalPending = 0, totalOverdue = 0;\n\n  for (const r of rows) {\n    const client = r.client || 'Unknown';\n    if (!clientMap[client]) clientMap[client] = { filed: [], pending: [], overdue: [] };\n    const status = (r.status || '').toLowerCase();\n    if (status === 'filed' || status === 'completed') { clientMap[client].filed.push(r); totalFiled++; }\n    else {\n      const dueDate = new Date(r.dueDate || r.due_date || 0);\n      if (dueDate < now) { clientMap[client].overdue.push(r); totalOverdue++; }\n      else { clientMap[client].pending.push(r); totalPending++; }\n    }\n  }\n\n  let summary = '';\n  for (const [client, data] of Object.entries(clientMap)) {\n    if (data.overdue.length > 0 || data.pending.length > 0) {\n      summary += `${client}: Filed=${data.filed.length}`;\n      if (data.pending.length) summary += `, Pending=${data.pending.length}`;\n      if (data.overdue.length) summary += `, Overdue=${data.overdue.length}`;\n      summary += '\\n';\n    }\n  }\n\n  return { summary, totalFiled, totalPending, totalOverdue, total: rows.length, clientBreakdown: Object.keys(clientMap).length };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Generate Compliance Summary Email",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a CA firm compliance manager. Write a professional weekly compliance summary email for the CA partner.\n\nOverall Stats:\n- Total Returns: {{step_2['total']}}\n- Filed: {{step_2['totalFiled']}}\n- Pending: {{step_2['totalPending']}}\n- Overdue: {{step_2['totalOverdue']}}\n- Clients with Items: {{step_2['clientBreakdown']}}\n\nClient-wise Status:\n{{step_2['summary']}}\n\nWrite a concise email with subject and body. Highlight urgent items. Professional tone.",
+                "temperature": 0.5,
+                "maxTokens": "800"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Send Compliance Summary via Gmail",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "to": "partner@cafirm.com",
+                  "subject": "Weekly Compliance Summary - {{step_2['totalFiled']}} of {{step_2['total']}} Filed",
+                  "body": "{{step_3['data']['response']}}"
+                },
+                "pieceName": "gmail",
+                "actionName": "send_email",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "to": { "type": "MANUAL" },
+                  "subject": { "type": "MANUAL" },
+                  "body": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

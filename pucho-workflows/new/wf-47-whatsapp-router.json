@@ -1,0 +1,478 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-47 WhatsApp Communication Router",
+  "description": "Receives messageType, recipientPhone, clientName, and context via webhook. Routes to appropriate LLM draft + WhatsApp send based on messageType: document_request, payment_reminder, compliance_alert, general, or fallback. Returns success.",
+  "tags": ["whatsapp", "communication", "router", "llm", "webhook"],
+  "template": {
+    "displayName": "WF-47 WhatsApp Communication Router",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Communication Request Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "ROUTER",
+        "displayName": "Route by Message Type",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "branches": [
+            {
+              "branchName": "document_request",
+              "branchType": "CONDITION",
+              "conditions": [
+                [
+                  {
+                    "operator": "TEXT_EXACTLY_MATCHES",
+                    "firstValue": "{{trigger['body']['messageType']}}",
+                    "secondValue": "document_request"
+                  }
+                ]
+              ]
+            },
+            {
+              "branchName": "payment_reminder",
+              "branchType": "CONDITION",
+              "conditions": [
+                [
+                  {
+                    "operator": "TEXT_EXACTLY_MATCHES",
+                    "firstValue": "{{trigger['body']['messageType']}}",
+                    "secondValue": "payment_reminder"
+                  }
+                ]
+              ]
+            },
+            {
+              "branchName": "compliance_alert",
+              "branchType": "CONDITION",
+              "conditions": [
+                [
+                  {
+                    "operator": "TEXT_EXACTLY_MATCHES",
+                    "firstValue": "{{trigger['body']['messageType']}}",
+                    "secondValue": "compliance_alert"
+                  }
+                ]
+              ]
+            },
+            {
+              "branchName": "general",
+              "branchType": "CONDITION",
+              "conditions": [
+                [
+                  {
+                    "operator": "TEXT_EXACTLY_MATCHES",
+                    "firstValue": "{{trigger['body']['messageType']}}",
+                    "secondValue": "general"
+                  }
+                ]
+              ]
+            },
+            {
+              "branchName": "Otherwise",
+              "branchType": "FALLBACK"
+            }
+          ],
+          "executionType": "EXECUTE_FIRST_MATCH"
+        },
+        "children": [
+          {
+            "name": "step_2_llm_doc",
+            "type": "PIECE",
+            "displayName": "LLM Draft Document Request Message",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a CA firm assistant sending a document request to a client via WhatsApp. Draft a friendly, professional message in 3-4 lines. Use the client's first name.\n\nClient Name: {{trigger['body']['clientName']}}\nContext: {{trigger['body']['context']}}\n\nWrite ONLY the message. No markdown, no signatures.",
+                "temperature": 0.7,
+                "maxTokens": "500"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_2b_send",
+              "type": "PIECE",
+              "displayName": "Send WhatsApp Document Request",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "to": "{{trigger['body']['recipientPhone']}}",
+                  "text": "{{step_2_llm_doc['data']['response']}}"
+                },
+                "pieceName": "@puchoaistudio/tool-whatsapp",
+                "actionName": "sendMessage",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "to": { "type": "MANUAL" },
+                  "text": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_2c_return",
+                "type": "PIECE",
+                "displayName": "Return Success",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "messageType": "document_request",
+                      "sentTo": "{{trigger['body']['recipientPhone']}}"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          },
+          {
+            "name": "step_3_llm_pay",
+            "type": "PIECE",
+            "displayName": "LLM Draft Payment Reminder Message",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a CA firm assistant sending a payment reminder to a client via WhatsApp. Draft a polite, professional reminder in 3-4 lines. Use the client's first name.\n\nClient Name: {{trigger['body']['clientName']}}\nContext: {{trigger['body']['context']}}\n\nWrite ONLY the message. No markdown, no signatures.",
+                "temperature": 0.7,
+                "maxTokens": "500"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_3b_send",
+              "type": "PIECE",
+              "displayName": "Send WhatsApp Payment Reminder",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "to": "{{trigger['body']['recipientPhone']}}",
+                  "text": "{{step_3_llm_pay['data']['response']}}"
+                },
+                "pieceName": "@puchoaistudio/tool-whatsapp",
+                "actionName": "sendMessage",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "to": { "type": "MANUAL" },
+                  "text": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_3c_return",
+                "type": "PIECE",
+                "displayName": "Return Success",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "messageType": "payment_reminder",
+                      "sentTo": "{{trigger['body']['recipientPhone']}}"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          },
+          {
+            "name": "step_4_llm_cmp",
+            "type": "PIECE",
+            "displayName": "LLM Draft Compliance Alert Message",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a CA firm assistant sending a compliance alert to a client via WhatsApp. Draft an urgent, clear message in 3-4 lines. Use the client's first name.\n\nClient Name: {{trigger['body']['clientName']}}\nContext: {{trigger['body']['context']}}\n\nWrite ONLY the message. No markdown, no signatures.",
+                "temperature": 0.7,
+                "maxTokens": "500"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4b_send",
+              "type": "PIECE",
+              "displayName": "Send WhatsApp Compliance Alert",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "to": "{{trigger['body']['recipientPhone']}}",
+                  "text": "{{step_4_llm_cmp['data']['response']}}"
+                },
+                "pieceName": "@puchoaistudio/tool-whatsapp",
+                "actionName": "sendMessage",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "to": { "type": "MANUAL" },
+                  "text": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_4c_return",
+                "type": "PIECE",
+                "displayName": "Return Success",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "messageType": "compliance_alert",
+                      "sentTo": "{{trigger['body']['recipientPhone']}}"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          },
+          {
+            "name": "step_5_send_gen",
+            "type": "PIECE",
+            "displayName": "Send WhatsApp General Message",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "to": "{{trigger['body']['recipientPhone']}}",
+                "text": "{{trigger['body']['context']}}"
+              },
+              "pieceName": "@puchoaistudio/tool-whatsapp",
+              "actionName": "sendMessage",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "to": { "type": "MANUAL" },
+                "text": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_5b_return",
+              "type": "PIECE",
+              "displayName": "Return Success",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "fields": {
+                    "success": true,
+                    "messageType": "general",
+                    "sentTo": "{{trigger['body']['recipientPhone']}}"
+                  },
+                  "respond": "stop"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          },
+          {
+            "name": "step_6_send_fb",
+            "type": "PIECE",
+            "displayName": "Send WhatsApp Raw Context (Fallback)",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "to": "{{trigger['body']['recipientPhone']}}",
+                "text": "{{trigger['body']['context']}}"
+              },
+              "pieceName": "@puchoaistudio/tool-whatsapp",
+              "actionName": "sendMessage",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "to": { "type": "MANUAL" },
+                "text": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_6b_return",
+              "type": "PIECE",
+              "displayName": "Return Success Fallback",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "fields": {
+                    "success": true,
+                    "messageType": "{{trigger['body']['messageType']}}",
+                    "sentTo": "{{trigger['body']['recipientPhone']}}"
+                  },
+                  "respond": "stop"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        ],
+        "nextAction": null
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

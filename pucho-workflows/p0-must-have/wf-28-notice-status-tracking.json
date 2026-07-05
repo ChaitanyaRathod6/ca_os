@@ -1,0 +1,153 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-28 Notice Status Update and Tracking",
+  "description": "Runs every day at 9 AM IST. Reads all notices, identifies new notices without action, notices with due dates within 3 days, and overdue notices. Sends WhatsApp alert to partner for critical items and updates auditLog.",
+  "tags": ["notices", "status", "tracking", "whatsapp", "daily"],
+  "template": {
+    "displayName": "WF-28 Notice Status Update and Tracking",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Day at 9 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_day",
+        "input": {
+          "hour_of_the_day": 9,
+          "timezone": "Asia/Kolkata",
+          "run_on_weekends": false
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read All Notices",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "664138993",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Analyze Notice Statuses",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "noticeRows": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const notices = inputs.noticeRows || [];\n  const now = new Date();\n  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);\n  const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);\n\n  const newWithoutAction = [];\n  const dueWithin3Days = [];\n  const pastDue = [];\n\n  for (const n of notices) {\n    const status = (n.status || '').toLowerCase();\n    const createdAt = n.created_at || n.createdAt || n.notice_date || '';\n    const dueDate = n.dueDate || n.due_date || '';\n\n    if ((status === 'new' || status === 'open') && createdAt) {\n      const created = new Date(createdAt);\n      if (created >= oneDayAgo) newWithoutAction.push(n);\n    }\n\n    if (dueDate && status !== 'responded' && status !== 'closed') {\n      const due = new Date(dueDate);\n      if (due <= now) pastDue.push(n);\n      else if (due <= threeDaysFromNow) dueWithin3Days.push(n);\n    }\n  }\n\n  const hasCritical = newWithoutAction.length > 0 || pastDue.length > 0;\n  let alertMessage = '';\n  if (hasCritical) {\n    alertMessage = `TRACKER ALERT - Notices Status\\n`;\n    if (newWithoutAction.length > 0) {\n      alertMessage += `New (no action): ${newWithoutAction.length} notices in past 24h\\n`;\n      for (const n of newWithoutAction.slice(0,3)) alertMessage += `  - ${n.client}: ${n.type} | ${n.section}\\n`;\n    }\n    if (pastDue.length > 0) {\n      alertMessage += `Past Due: ${pastDue.length} notices overdue\\n`;\n      for (const n of pastDue.slice(0,3)) alertMessage += `  - ${n.client}: ${n.type} | ${n.dueDate}\\n`;\n    }\n    if (dueWithin3Days.length > 0) alertMessage += `Due within 3 days: ${dueWithin3Days.length} notices\\n`;\n  }\n\n  return { newWithoutAction: newWithoutAction.length, dueWithin3Days: dueWithin3Days.length, pastDue: pastDue.length, hasCritical, alertMessage, total: notices.length };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Send WhatsApp Alert to Partner",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "to": "919876543210",
+                "text": "{{step_2['alertMessage']}}"
+              },
+              "pieceName": "@puchoaistudio/tool-whatsapp",
+              "actionName": "sendMessage",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "to": { "type": "MANUAL" },
+                "text": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Log to auditLog",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "auditLog",
+                  "values": {
+                    "timestamp": "",
+                    "workflow_id": "WF-28",
+                    "action": "notice_tracking",
+                    "entity_type": "notice",
+                    "entity_id": "daily",
+                    "old_value": "",
+                    "new_value": "Total:{{step_2['total']}},New:{{step_2['newWithoutAction']}},Due3D:{{step_2['dueWithin3Days']}},PastDue:{{step_2['pastDue']}}",
+                    "user": "system"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "timestamp": { "type": "SHORT_TEXT", "required": false, "displayName": "Timestamp", "defaultValue": "" },
+                      "workflow_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Workflow ID", "defaultValue": "" },
+                      "action": { "type": "SHORT_TEXT", "required": false, "displayName": "Action", "defaultValue": "" },
+                      "entity_type": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity Type", "defaultValue": "" },
+                      "entity_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity ID", "defaultValue": "" },
+                      "old_value": { "type": "SHORT_TEXT", "required": false, "displayName": "Old Value", "defaultValue": "" },
+                      "new_value": { "type": "SHORT_TEXT", "required": false, "displayName": "New Value", "defaultValue": "" },
+                      "user": { "type": "SHORT_TEXT", "required": false, "displayName": "User", "defaultValue": "" }
+                    }
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

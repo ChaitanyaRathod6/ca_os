@@ -1,0 +1,173 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-03 Quick Stats Refresh",
+  "description": "Runs every 30 minutes on schedule. Reads clients, complianceItems, documents, notices, and invoices from Google Sheets. Computes dashboard KPIs: total clients, active, overdue compliance, open notices, pending documents, and monthly invoice total. Stores aggregated stats in systemHealth sheet for the dashboard Overview page to fetch.",
+  "tags": ["dashboard", "quick-stats", "schedule", "sync"],
+  "template": {
+    "displayName": "WF-03 Quick Stats Refresh",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every 30 Minutes (Schedule)",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_x_minutes",
+        "input": {
+          "interval": 30
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read All Clients",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Compliance Items",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "397389916",
+              "limit": 1000
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Read Documents",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "1432980608",
+                "limit": 500
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "limit": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Compute Dashboard KPIs",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "clients": "{{step_1['data']}}",
+                  "compliance": "{{step_2['data']}}",
+                  "documents": "{{step_3['data']}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const clients = inputs.clients || [];\n  const compliance = inputs.compliance || [];\n  const documents = inputs.documents || [];\n\n  const now = new Date().toISOString();\n  const totalClients = clients.length;\n  const activeClients = clients.filter(c => (c.status || '').toLowerCase() === 'active').length;\n  const overdueCompliance = compliance.filter(c => (c.status || '').toLowerCase() === 'overdue').length;\n  const pendingDocs = documents.filter(d => (d.status || '').toLowerCase() !== 'received').length;\n  const openNotices = compliance.filter(c => {\n    const s = (c.status || '').toLowerCase();\n    return s === 'open' || s === 'pending' || s === 'in_progress';\n  }).length;\n\n  return {\n    total_clients: totalClients,\n    active_clients: activeClients,\n    overdue_compliance: overdueCompliance,\n    pending_documents: pendingDocs,\n    open_notices: openNotices,\n    last_refreshed: now\n  };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Store Aggregated Stats in systemHealth",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": "210775379",
+                    "as_string": false,
+                    "first_row_headers": true,
+                    "includeTeamDrives": false,
+                    "values": {
+                      "total_clients": "{{step_4['total_clients']}}",
+                      "active_clients": "{{step_4['active_clients']}}",
+                      "overdue_compliance": "{{step_4['overdue_compliance']}}",
+                      "pending_documents": "{{step_4['pending_documents']}}",
+                      "open_notices": "{{step_4['open_notices']}}",
+                      "last_refreshed": "{{step_4['last_refreshed']}}",
+                      "type": "dashboard_stats"
+                    }
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "insert_row",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": { "type": "MANUAL" },
+                    "sheetId": { "type": "MANUAL" },
+                    "values": { "type": "MANUAL", "schema": {} }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": true },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

@@ -1,0 +1,51 @@
+id,client,clientId,period,status,generatedDate,highlights,sentTo,opened,createdAt
+m1,Dinesh Nair Pvt Ltd,46,Mar 2026,sent,2026-06-09,Export volume surged X%,dineshnairpvtlt@company.com,No,2026-06-06
+m2,Megha Yadav & Co.,35,Q1 FY27,sent,2026-06-10,Software licensing costs optimized;Raw material prices stabilized;Software licensing costs optimized,meghayadavco@company.com,Yes,2026-06-12
+m3,Dinesh Nair Pvt Ltd,46,May 2026,sent,2026-06-16,Marketing ROI increased;Net income growth of X%,dineshnairpvtlt@company.com,Yes,2026-06-08
+m4,Sanjay Reddy & Sons,27,Mar 2026,draft,2026-06-10,Raw material prices stabilized;Gold price volatility,sanjayreddysons@company.com,Yes,2026-06-11
+m5,Shweta Mishra & Sons,50,Mar 2026,sent,2026-06-10,Distribution network expanded;Software licensing costs optimized;Warehouse capacity fully utilized,shwetamishrason@yahoo.in,Yes,2026-06-13
+m6,Naresh Bhatia Agencies,40,May 2026,sent,2026-06-12,Festive season advance bookings up;Software licensing costs optimized;Revenue up X% MoM,nareshbhatiaage@company.com,Yes,2026-06-04
+m7,Madhu Joshi Agencies,41,Apr 2026,sent,2026-06-05,New outlet contributed X% to revenue,madhujoshiagenc@gmail.com,Yes,2026-06-06
+m8,Alok Kapoor Industries,39,Mar 2026,draft,2026-06-05,Export volume surged X%,alokkapoorindus@company.com,No,2026-06-18
+m9,Sanjay Pillai Consultants,43,Q1 FY27,sent,2026-06-02,Gold price volatility,sanjaypillaicon@gmail.com,No,2026-06-13
+m10,Rekha Malhotra Trading Co,29,Mar 2026,sent,2026-06-07,Warehouse capacity fully utilized;Cash reserves adequate,rekhamalhotratr@yahoo.in,Yes,2026-06-04
+m11,Rohit Malhotra & Sons,1,Jun 2026,sent,2026-06-13,Service revenue overtook sales,rohitmalhotraso@gmail.com,Yes,2026-06-15
+m12,Alok Kapoor Industries,39,Apr 2026,sent,2026-06-03,Sales volume flat;Warehouse capacity fully utilized,alokkapoorindus@company.com,Yes,2026-06-06
+m13,Anil Kohli Exporters,10,Jun 2026,sent,2026-06-07,Distribution network expanded,anilkohliexport@yahoo.in,Yes,2026-06-02
+m14,Alok Chauhan Trading Co,26,Jun 2026,draft,2026-06-16,Export volume surged X%;Receivables cycle increased by X days,alokchauhantrad@company.com,Yes,2026-06-14
+m15,Manohar Sharma Agencies,6,May 2026,sent,2026-06-08,Government tender secured,manoharsharmaag@yahoo.in,Yes,2026-06-16
+m16,Manohar Sharma Agencies,6,May 2026,draft,2026-06-12,Raw material prices stabilized;Cash reserves adequate,manoharsharmaag@yahoo.in,Yes,2026-06-17
+m17,Sanjay Pillai Consultants,43,Apr 2026,draft,2026-06-07,Net income growth of X%;Client acquisition cost reduced,sanjaypillaicon@gmail.com,Yes,2026-06-05
+m18,Pradeep Pillai Services,24,Apr 2026,draft,2026-06-15,Festive season advance bookings up;Receivables cycle increased by X days;Auction prices favorable,pradeeppillaise@outlook.com,Yes,2026-06-09
+m19,Nidhi Jain LLP,30,Mar 2026,draft,2026-06-07,Working capital ratio healthy;Inventory holding period reduced,nidhijainllp@yahoo.in,Yes,2026-06-16
+m20,Vikram Choudhury Associates,7,Mar 2026,draft,2026-06-07,Distribution network expanded,vikramchoudhury@yahoo.in,Yes,2026-06-12
+m21,Karan Sen Consultants,5,Q1 FY27,draft,2026-06-08,Occupancy rate dropped,karansenconsult@company.com,Yes,2026-06-17
+m22,Swati Das & Co.,8,May 2026,sent,2026-06-03,Revenue up X% MoM,swatidasco@gmail.com,Yes,2026-06-11
+m23,Sandeep Thakur Solutions,13,Apr 2026,draft,2026-06-04,Festive season advance bookings up;Gold price volatility;Debt service coverage ratio improved,sandeepthakurso@outlook.com,No,2026-06-01
+m24,Naresh Bhatia Agencies,40,May 2026,draft,2026-06-06,Gold price volatility;Cost of goods sold decreased;Net income growth of X%,nareshbhatiaage@company.com,Yes,2026-06-10
+m25,Madhu Shetty Traders,9,Apr 2026,draft,2026-06-04,Inventory turnover decreased;Export volume surged X%,madhushettytrad@yahoo.in,Yes,2026-06-08
+m26,Seema Malhotra Corp,42,Apr 2026,sent,2026-06-05,Raw material prices stabilized;Festive season advance bookings up,seemamalhotraco@outlook.com,Yes,2026-06-08
+m27,Vivek Iyer Trading Co,12,Q1 FY27,sent,2026-06-12,Inventory holding period reduced;Operating expenses within budget,vivekiyertradin@yahoo.in,Yes,2026-06-06
+m28,Seema Malhotra Corp,42,May 2026,sent,2026-06-19,Debt service coverage ratio improved;Net income growth of X%,seemamalhotraco@outlook.com,No,2026-06-11
+m29,Sudhir Mehta & Sons,37,Mar 2026,sent,2026-06-13,Occupancy rate dropped;Festive season advance bookings up,sudhirmehtasons@gmail.com,No,2026-06-11
+m30,Shweta Mishra & Sons,50,Mar 2026,draft,2026-06-15,Material costs variance +X%;Export volume surged X%,shwetamishrason@yahoo.in,Yes,2026-06-16
+m31,Madhu Mehta Associates,47,Apr 2026,sent,2026-06-18,Auction prices favorable;Net income growth of X%;Auction prices favorable,madhumehtaassoc@company.com,Yes,2026-06-13
+m32,Alok Chauhan Trading Co,26,Apr 2026,sent,2026-06-18,Client acquisition cost reduced;Fleet utilization at X%;Fuel expenses optimized by X%,alokchauhantrad@company.com,No,2026-06-03
+m33,Sanjay Pillai Consultants,43,Jun 2026,sent,2026-06-01,Cash reserves adequate,sanjaypillaicon@gmail.com,Yes,2026-06-18
+m34,Bhavna Thakur Distributors,38,Q1 FY27,sent,2026-06-19,Cost of goods sold decreased;Cash reserves adequate;Distribution network expanded,bhavnathakurdis@yahoo.in,Yes,2026-06-08
+m35,Sanjay Pillai Consultants,43,Q1 FY27,sent,2026-06-11,Net profit margin at X%;Debt service coverage ratio improved;Operating expenses within budget,sanjaypillaicon@gmail.com,Yes,2026-06-14
+m36,Manohar Sharma Agencies,6,May 2026,draft,2026-06-07,Employee attrition rate at X%;Cost of goods sold decreased;Online sales channel grew X%,manoharsharmaag@yahoo.in,Yes,2026-06-01
+m37,Sanjay Pillai Consultants,43,Mar 2026,draft,2026-06-07,Government tender secured;Online sales channel grew X%,sanjaypillaicon@gmail.com,Yes,2026-06-08
+m38,Madhu Sen Solutions,21,May 2026,draft,2026-06-04,Cash flow tightly constrained;Software licensing costs optimized,madhusensolutio@gmail.com,Yes,2026-06-19
+m39,Shweta Bhatia Industries,49,Mar 2026,sent,2026-06-15,Employee attrition rate at X%;Patent filing completed,shwetabhatiaind@company.com,Yes,2026-06-03
+m40,Karan Nair LLP,23,Jun 2026,draft,2026-06-06,Warehouse capacity fully utilized;Cost of goods sold decreased,karannairllp@company.com,Yes,2026-06-11
+m41,Anil Kohli Exporters,10,May 2026,draft,2026-06-09,Warehouse capacity fully utilized;Auction prices favorable;R&D spend increased,anilkohliexport@yahoo.in,Yes,2026-06-09
+m42,Karan Sen Consultants,5,Mar 2026,draft,2026-06-06,New outlet contributed X% to revenue;Receivables cycle increased by X days;Material costs variance +X%,karansenconsult@company.com,Yes,2026-06-07
+m43,Ritu Bhatia LLP,3,May 2026,sent,2026-06-14,Auction prices favorable,ritubhatiallp@yahoo.in,Yes,2026-06-11
+m44,Sandeep Reddy & Co.,36,Jun 2026,sent,2026-06-06,Debt service coverage ratio improved;Employee attrition rate at X%;Cash flow tightly constrained,sandeepreddyco@company.com,No,2026-06-03
+m45,Sudhir Mehta & Sons,37,Apr 2026,sent,2026-06-17,R&D spend increased;Distribution network expanded,sudhirmehtasons@gmail.com,Yes,2026-06-08
+m46,Shweta Mishra & Sons,50,Jun 2026,draft,2026-06-09,Operating expenses within budget,shwetamishrason@yahoo.in,Yes,2026-06-18
+m47,Ritu Bhatia LLP,3,May 2026,draft,2026-06-14,Government tender secured,ritubhatiallp@yahoo.in,Yes,2026-06-04
+m48,Shweta Bhatia Industries,49,May 2026,draft,2026-06-19,Revenue up X% MoM;Raw material prices stabilized;Working capital ratio healthy,shwetabhatiaind@company.com,Yes,2026-06-01
+m49,Karan Nair LLP,23,Q1 FY27,draft,2026-06-02,Security overheads reduced;Freight rates impacted net realization,karannairllp@company.com,No,2026-06-12
+m50,Sandeep Reddy & Co.,36,Jun 2026,sent,2026-06-13,Export volume surged X%;Net profit margin at X%,sandeepreddyco@company.com,Yes,2026-06-14

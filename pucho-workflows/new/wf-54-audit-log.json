@@ -1,0 +1,128 @@
+{
+  "_mapping": {
+    "sheetGid": "1475005181",
+    "columns": {
+      "A": "timestamp",
+      "B": "workflow_id",
+      "C": "action",
+      "D": "entity_type",
+      "E": "entity_id",
+      "F": "old_value",
+      "G": "new_value",
+      "H": "user"
+    },
+    "usage": "Receives {action, entity_type, entity_id, new_value, user} and enriches with timestamp, workflow_id, old_value before appending to auditLog sheet."
+  },
+  "created": 0,
+  "updated": 0,
+  "name": "WF-54 Recent Activity Audit Log",
+  "description": "Receives audit log entries from any page action (client add, document request, staff assignment, invoice gen, etc.) via webhook. Enriches with timestamp and workflow_id, appends row to auditLog sheet.",
+  "tags": ["audit", "activity", "webhook", "recent-activity", "dashboard"],
+  "template": {
+    "displayName": "WF-54 Recent Activity Audit Log",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Audit Entry Submitted",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Enrich Audit Entry",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "code": "const b = trigger.body;\nreturn {\n  timestamp: new Date().toISOString(),\n  workflow_id: 'WF-54',\n  action: b.action || '',\n  entity_type: b.entity_type || '',\n  entity_id: String(b.entity_id || ''),\n  old_value: '',\n  new_value: b.new_value || '',\n  user: b.user || 'CA'\n};",
+            "language": "javascript"
+          },
+          "pieceName": "@puchoaistudio/tool-code",
+          "actionName": "code",
+          "pieceVersion": "^1.0.0",
+          "propertySettings": {
+            "code": { "type": "MANUAL" },
+            "language": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Append to Audit Log Sheet",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "1475005181",
+              "first_row_headers": true,
+              "values": {
+                "timestamp": "{{step_1['timestamp']}}",
+                "workflow_id": "{{step_1['workflow_id']}}",
+                "action": "{{step_1['action']}}",
+                "entity_type": "{{step_1['entity_type']}}",
+                "entity_id": "{{step_1['entity_id']}}",
+                "old_value": "{{step_1['old_value']}}",
+                "new_value": "{{step_1['new_value']}}",
+                "user": "{{step_1['user']}}"
+              }
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "insert_row",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "first_row_headers": { "type": "MANUAL" },
+              "values": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Return Success",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "responseType": "json",
+                "fields": {
+                  "success": true,
+                  "action": "{{step_1['action']}}",
+                  "entity_type": "{{step_1['entity_type']}}",
+                  "entity_id": "{{step_1['entity_id']}}"
+                },
+                "respond": "stop"
+              },
+              "pieceName": "@puchoaistudio/tool-webhook",
+              "actionName": "return_response",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "responseType": { "type": "MANUAL" },
+                "fields": { "type": "MANUAL", "schema": {} },
+                "respond": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": null
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

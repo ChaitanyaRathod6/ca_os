@@ -1,0 +1,305 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-40 Regulatory Update Client Broadcast",
+  "description": "Receives an update_id via webhook. Reads the regulatory update from regulatoryUpdates sheet (672189500). Finds affected clients by matching client type from the clients sheet (501268765). LLM drafts a client-specific advisory message. Loops through affected clients and sends WhatsApp notifications. Updates the regulatoryUpdates sheet with the last_broadcast timestamp. COMPLIANCE RISK: This workflow should include a HUMAN APPROVAL GATE before broadcasting. The drafted message and client list must be reviewed by the CA/Partner to ensure accuracy of regulatory interpretation and appropriate targeting. Miscommunication of regulatory changes can lead to client non-compliance and professional liability.",
+  "tags": ["regulatory", "broadcast", "whatsapp", "clients", "compliance"],
+  "template": {
+    "displayName": "WF-40 Regulatory Update Client Broadcast",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Regulatory Broadcast Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Regulatory Update by ID",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "672189500",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['update_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read All Clients",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "501268765",
+              "limit": 1000
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Find Affected Clients & Prepare Data",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "regulatoryUpdate": "{{step_1['data']}}",
+                "allClients": "{{step_2['data']}}",
+                "clientIds": "{{trigger['body']['client_ids']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  var regRows = inputs.regulatoryUpdate || [];\n  var allClients = inputs.allClients || [];\n  var clientIds = inputs.clientIds || [];\n  if (regRows.length === 0) return { error: 'update_not_found', affectedClients: [] };\n  var update = regRows[0];\n  var uv = update.values || update;\n  var tag = (uv.B || '').toLowerCase();\n  var useIds = clientIds.length > 0;\n  var affected = [];\n  for (var i = 0; i < allClients.length; i++) {\n    var c = allClients[i];\n    var cv = c.values || c;\n    var matches = false;\n    if (useIds) {\n      matches = clientIds.indexOf(String(cv.A)) !== -1;\n    } else {\n      var s = (cv.G || '').toLowerCase();\n      if (tag === 'gst') matches = s.indexOf('gst') !== -1;\n      else if (tag === 'direct tax') matches = s.indexOf('itr') !== -1 || s.indexOf('tds') !== -1;\n      else if (tag === 'mca') matches = s.indexOf('roc') !== -1;\n      else matches = true;\n    }\n    if (matches && cv.I) {\n      affected.push({\n        name: cv.B || 'Client',\n        phone: cv.I || '',\n        services: cv.G || '',\n        gstin: cv.C || '',\n        pan: cv.D || ''\n      });\n    }\n  }\n  return {\n    update: update,\n    affectedClients: affected,\n    affectedCount: affected.length,\n    updateTitle: uv.D || '',\n    updateSummary: uv.E || '',\n    updateTag: uv.B || '',\n    updateSource: uv.G || '',\n    updateUrgency: 'Medium'\n  };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "LLM Draft Client Advisory Message",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "model": "gpt-4o",
+                  "query": "You are a CA firm's compliance officer drafting a WhatsApp advisory for clients. Draft a professional, clear message about the following regulatory update. Make it actionable - tell the client what they need to do, if anything. Keep it under 4 lines for WhatsApp. Include the source reference.\n\nRegulatory Update:\nTitle: {{step_3['updateTitle']}}\nSource: {{step_3['updateSource']}}\nType: {{step_3['updateTag']}}\nUrgency: {{step_3['updateUrgency']}}\nSummary: {{step_3['updateSummary']}}\n\nWrite ONLY the message. Start with an appropriate emoji. No greetings like 'Dear Client' - we'll prefix that dynamically.",
+                  "temperature": 0.5,
+                  "maxTokens": "400"
+                },
+                "pieceName": "@puchoaistudio/tool-llm-ai",
+                "actionName": "askLlm",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "model": { "type": "MANUAL" },
+                  "query": { "type": "MANUAL" },
+                  "temperature": { "type": "MANUAL" },
+                  "maxTokens": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "LOOP",
+                "displayName": "Loop Through Affected Clients",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "items": "{{step_3['affectedClients']}}"
+                },
+                "firstLoopAction": {
+                  "name": "step_5a",
+                  "type": "CODE",
+                  "displayName": "Personalize Message Per Client",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "client": "{{step_5[loopItem]}}",
+                      "templateMessage": "{{step_4['data']['response']}}"
+                    },
+                    "sourceCode": {
+                      "code": "export const code = async (inputs) => {\n  const c = (inputs.client || {}).item || {};\n  const tmpl = inputs.templateMessage || '';\n  const name = (c.name || 'Valued Client').split(' ')[0];\n  const msg = 'Dear ' + name + ',\\n\\n' + tmpl + '\\n\\n\u2014 CA Practice OS Team';\n  return { phone: c.phone, name: c.name, message: msg };\n};",
+                      "packageJson": "{}"
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_5b",
+                    "type": "PIECE",
+                    "displayName": "Send WhatsApp to Client",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "to": "91{{step_5a['phone']}}",
+                        "text": "{{step_5a['message']}}"
+                      },
+                      "pieceName": "@puchoaistudio/tool-whatsapp",
+                      "actionName": "sendMessage",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "to": { "type": "MANUAL" },
+                        "text": { "type": "MANUAL" }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": false },
+                        "continueOnFailure": { "value": true }
+                      }
+                    },
+                    "nextAction": null
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Update Regulatory Update Last Broadcast",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                      "sheetId": "672189500",
+                      "columnName": "id",
+                      "searchValue": "{{trigger['body']['update_id']}}",
+                      "values": {
+                        "last_broadcast": "{{$now}}",
+                        "status": "broadcasted"
+                      }
+                    },
+                    "pieceName": "@puchoaistudio/tool-google-sheets",
+                    "actionName": "update_row",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "spreadsheetId": { "type": "MANUAL" },
+                      "sheetId": { "type": "MANUAL" },
+                      "columnName": { "type": "MANUAL" },
+                      "searchValue": { "type": "MANUAL" },
+                      "values": { "type": "MANUAL", "schema": {} }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": true },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_6a",
+                    "type": "CODE",
+                    "displayName": "Prepare Audit Log Entry",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "updateId": "{{trigger['body']['update_id']}}",
+                        "clientsNotified": "{{step_3['affectedCount']}}"
+                      },
+                      "sourceCode": {
+                        "code": "export const code = async (inputs) => {\n  var now = new Date().toISOString();\n  var count = inputs.clientsNotified || 0;\n  var msg = 'Broadcasted to ' + count + ' client(s)';\n  return {\n    timestamp: now,\n    workflow_id: 'wf-40',\n    action: 'regulatory_broadcast',\n    entity_type: 'regulatory_update',\n    entity_id: inputs.updateId || '',\n    old_value: 'status:pending',\n    new_value: 'status:broadcasted-' + msg,\n    user: 'system'\n  };\n};",
+                        "packageJson": "{}"
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": false },
+                        "continueOnFailure": { "value": false }
+                      }
+                    },
+                    "nextAction": {
+                      "name": "step_7",
+                      "type": "PIECE",
+                      "displayName": "Return Broadcast Result",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "input": {
+                          "responseType": "json",
+                          "body": {
+                            "success": true,
+                            "update_id": "{{trigger['body']['update_id']}}",
+                            "clients_notified": "{{step_3['affectedCount']}}",
+                            "message": "Regulatory update broadcasted to {{step_3['affectedCount']}} client(s)",
+                            "audit_log": {
+                              "timestamp": "{{step_6a['timestamp']}}",
+                              "workflow_id": "{{step_6a['workflow_id']}}",
+                              "action": "{{step_6a['action']}}",
+                              "entity_type": "{{step_6a['entity_type']}}",
+                              "entity_id": "{{step_6a['entity_id']}}",
+                              "old_value": "{{step_6a['old_value']}}",
+                              "new_value": "{{step_6a['new_value']}}",
+                              "user": "{{step_6a['user']}}"
+                            }
+                          },
+                          "fields": {
+                            "success": true,
+                            "update_id": "{{trigger['body']['update_id']}}",
+                            "clients_notified": "{{step_3['affectedCount']}}",
+                            "message": "Regulatory update broadcasted to {{step_3['affectedCount']}} client(s)"
+                          },
+                          "respond": "stop"
+                        },
+                        "pieceName": "@puchoaistudio/tool-webhook",
+                        "actionName": "return_response",
+                        "pieceVersion": "^2.0.0",
+                        "propertySettings": {
+                          "responseType": { "type": "MANUAL" },
+                          "fields": { "type": "MANUAL", "schema": {} },
+                          "respond": { "type": "MANUAL" }
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": {
+                          "retryOnFailure": { "value": false },
+                          "continueOnFailure": { "value": false }
+                        }
+                      },
+                      "nextAction": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

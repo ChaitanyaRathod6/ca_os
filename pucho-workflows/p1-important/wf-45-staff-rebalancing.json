@@ -1,0 +1,133 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-45 Staff Workload Rebalancing",
+  "description": "Runs every Monday at 9 AM IST. Reads complianceItems grouped by owner and notices grouped by assignee. Code computes workload per staff member. If any staff has 20% more than average workload, sends WhatsApp alert to partner with rebalancing suggestions.",
+  "tags": ["staff", "workload", "rebalancing", "alert", "schedule"],
+  "template": {
+    "displayName": "WF-45 Staff Workload Rebalancing",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Monday at 9 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_week",
+        "input": {
+          "day_of_the_week": 1,
+          "hour_of_the_day": 9,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Compliance Items",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "397389916",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Notices",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "664138993",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Compute Workload & Detect Imbalance",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "complianceItems": "{{step_1['data']}}",
+                "notices": "{{step_2['data']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const ci = inputs.complianceItems || [];\n  const notices = inputs.notices || [];\n  const workload = {};\n  for (const item of ci) {\n    if (item.status === 'filed' || item.status === 'Filed') continue;\n    const owner = item.owner || item.assignedTo || 'Unassigned';\n    workload[owner] = (workload[owner] || 0) + 1;\n  }\n  for (const n of notices) {\n    if (n.status === 'resolved' || n.status === 'closed') continue;\n    const assignee = n.assignee || n.assignedTo || 'Unassigned';\n    workload[assignee] = (workload[assignee] || 0) + 1;\n  }\n  const staffList = Object.keys(workload);\n  if (staffList.length < 2) return { imbalanced: false, workload, message: 'Not enough staff members to compare workload.' };\n  let total = 0;\n  for (const s of staffList) total += workload[s];\n  const avg = total / staffList.length;\n  const threshold = avg * 1.2;\n  const overloaded = [];\n  for (const s of staffList) {\n    if (workload[s] > threshold) overloaded.push({ staff: s, load: workload[s], avg, excess: workload[s] - avg });\n  }\n  if (overloaded.length === 0) return { imbalanced: false, workload, avg, message: '' };\n  let msg = '\\u{26A0}\\uFE0F *WORKLOAD IMBALANCE ALERT*\\nAvg: ' + avg.toFixed(1) + ' items/staff\\n\\n';\n  for (const o of overloaded) {\n    msg += '\\u{1F534} ' + o.staff + ': ' + o.load + ' (' + (o.excess / avg * 100).toFixed(0) + '% above avg)\\n';\n  }\n  msg += '\\n\\u{1F4A1} *Suggestions*\\n';\n  for (const o of overloaded) {\n    const underloaded = staffList.filter(s => workload[s] < avg && !overloaded.find(ov => ov.staff === s));\n    if (underloaded.length > 0) msg += '\\u2022 Move ' + Math.floor(o.excess / 2) + ' items from ' + o.staff + ' to ' + underloaded[0] + '\\n';\n  }\n  msg += '\\n\\u2014 CA Practice OS';\n  return { imbalanced: true, workload, overloaded, avg, message: msg, partnerPhone: '919876543210' };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Send WhatsApp Rebalancing Alert",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "to": "{{step_3['partnerPhone']}}",
+                  "text": "{{step_3['message']}}"
+                },
+                "pieceName": "@puchoaistudio/tool-whatsapp",
+                "actionName": "sendMessage",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "to": { "type": "MANUAL" },
+                  "text": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

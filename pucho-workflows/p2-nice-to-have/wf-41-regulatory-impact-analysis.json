@@ -1,0 +1,249 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-41 Regulatory Impact Analysis",
+  "description": "Receives update_id via webhook. Reads regulatoryUpdates sheet for content. LLM analyzes which client types affected, which return types impacted, and compliance actions needed. Generates impact report and saves to Google Drive. Returns the report.",
+  "tags": [
+    "regulatory",
+    "impact",
+    "analysis",
+    "llm",
+    "drive"
+  ],
+  "template": {
+    "displayName": "WF-41 Regulatory Impact Analysis",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Impact Analysis Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Regulatory Update",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "672189500",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": {
+              "type": "MANUAL"
+            },
+            "sheetId": {
+              "type": "MANUAL"
+            },
+            "limit": {
+              "type": "MANUAL"
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": true
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Extract Update Info",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "regUpdate": "{{step_1[\"data\"]}}",
+              "body": "{{trigger[\"body\"]}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.regUpdate || [];\n  if (rows.length === 0) return { found: false };\n  const u = rows[0];\n  return {\n    found: true,\n    update_id: inputs.body.update_id || \"\",\n    title: u.title || \"\",\n    summary: u.summary || \"\",\n    type: u.type || \"\",\n    source: u.source || \"\",\n    content: u.content || u.summary || \"\",\n    affected_client_types: u.affected_client_types || \"All\"\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": false
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Analyze Regulatory Impact",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a CA firm compliance analyst. Analyze this regulatory update and provide a structured impact assessment in 500 words:\n\n1. **Affected Client Types** - Which types of clients are affected (SME, corporate, individual, etc)?\n2. **Return Types Impacted** - Which return/compliance filings are affected (GSTR, ITR, TDS, Audit, etc)?\n3. **Compliance Actions Needed** - What specific actions should the CA firm take?\n4. **Risk Level** - Low/Medium/High/Critical\n5. **Timeline** - When does this take effect?\n\nUpdate:\nTitle: {{step_2[\"title\"]}}\nType: {{step_2[\"type\"]}}\nSource: {{step_2[\"source\"]}}\nSummary: {{step_2[\"summary\"]}}",
+                "temperature": 0.7,
+                "maxTokens": "500"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": {
+                  "type": "MANUAL"
+                },
+                "query": {
+                  "type": "MANUAL"
+                },
+                "temperature": {
+                  "type": "MANUAL"
+                },
+                "maxTokens": {
+                  "type": "MANUAL"
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": false
+                },
+                "continueOnFailure": {
+                  "value": true
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Generate Impact Report",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "llmAnalysis": "{{step_3[\"data\"][\"response\"]}}",
+                  "updateInfo": "{{step_2}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const llmResponse = inputs.llmAnalysis || \"\";\n  const update = inputs.updateInfo || {};\n  const report = [\n    \"# Regulatory Impact Analysis Report\",\n    \"**Update:** \" + (update.title || \"N/A\"),\n    \"**Source:** \" + (update.source || \"N/A\"),\n    \"**Type:** \" + (update.type || \"N/A\"),\n    \"**Date:** \" + new Date().toISOString().slice(0, 10),\n    \"\",\n    \"## AI Analysis\",\n    llmResponse,\n    \"\",\n    \"---\",\n    \"Generated by Pucho AI Studio - CA Practice OS\"\n  ].join(\"\\n\");\n  const filename = \"impact_report_\" + (update.update_id || \"unknown\") + \"_\" + new Date().toISOString().slice(0, 10) + \".txt\";\n  return { report, filename, update_id: update.update_id || \"\" };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Save Report to Google Drive",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "folder": "Regulatory Reports",
+                    "file_name": "{{step_4[\"filename\"]}}",
+                    "file_content": "{{step_4[\"report\"]}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-drive",
+                  "actionName": "upload_gdrive_file",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "folder": {
+                      "type": "MANUAL"
+                    },
+                    "file_name": {
+                      "type": "MANUAL"
+                    },
+                    "file_content": {
+                      "type": "MANUAL"
+                    }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": {
+                      "value": true
+                    },
+                    "continueOnFailure": {
+                      "value": true
+                    }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Return Impact Report",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "responseType": "json",
+                      "fields": {
+                        "success": true,
+                        "update_id": "{{step_2[\"update_id\"]}}",
+                        "report": "{{step_4[\"report\"]}}",
+                        "filename": "{{step_4[\"filename\"]}}",
+                        "message": "Regulatory impact analysis complete"
+                      },
+                      "respond": "stop"
+                    },
+                    "pieceName": "@puchoaistudio/tool-webhook",
+                    "actionName": "return_response",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "responseType": {
+                        "type": "MANUAL"
+                      },
+                      "fields": {
+                        "type": "MANUAL",
+                        "schema": {}
+                      },
+                      "respond": {
+                        "type": "MANUAL"
+                      }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": {
+                        "value": false
+                      },
+                      "continueOnFailure": {
+                        "value": false
+                      }
+                    }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

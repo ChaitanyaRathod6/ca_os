@@ -1,0 +1,112 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-49 Notice Preview Draft",
+  "description": "Triggered via webhook when user clicks Preview. Fetches the latest saved draft from the Save Draft sheet and returns full draft_text to the dashboard.",
+  "tags": ["notices", "preview", "draft", "webhook"],
+  "template": {
+    "displayName": "WF-49 Notice Preview Draft",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Preview Draft Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Find Saved Drafts by notice_id",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "809940691",
+            "columnName": "notice_id",
+            "searchValue": "{{trigger['body']['notice_id']}}",
+            "limit": 5
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Extract Latest Draft",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": { "logRows": "{{step_1['data']}}" },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.logRows || [];\n  if (rows.length === 0) return { found: false, draft_text: '', error: 'no_draft_found' };\n  const latest = rows[rows.length - 1];\n  const vals = latest.values || latest;\n  return {\n    found: true,\n    notice_id: vals.A || latest.notice_id || '',\n    response_date: vals.B || latest.response_date || '',\n    draft_text: vals.C || latest.draft_text || '',\n    approved_by: vals.D || latest.approved_by || '',\n    dispatched_to: vals.E || latest.dispatched_to || '',\n    dispatch_method: vals.F || latest.dispatch_method || ''\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Return Saved Draft",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "responseType": "json",
+                "respond": "stop",
+                "body": {
+                  "success": "{{step_2.found}}",
+                  "notice_id": "{{step_2.notice_id}}",
+                  "draft_text": "{{step_2.draft_text}}",
+                  "response_date": "{{step_2.response_date}}",
+                  "approved_by": "{{step_2.approved_by}}",
+                  "dispatched_to": "{{step_2.dispatched_to}}",
+                  "dispatch_method": "{{step_2.dispatch_method}}"
+                },
+                "fields": {
+                  "success": "{{step_2.found}}",
+                  "notice_id": "{{step_2.notice_id}}",
+                  "draft_text": "{{step_2.draft_text}}",
+                  "response_date": "{{step_2.response_date}}",
+                  "approved_by": "{{step_2.approved_by}}",
+                  "dispatched_to": "{{step_2.dispatched_to}}",
+                  "dispatch_method": "{{step_2.dispatch_method}}"
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-webhook",
+              "actionName": "return_response",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "responseType": { "type": "MANUAL" },
+                "fields": { "type": "MANUAL", "schema": {} },
+                "respond": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": null
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

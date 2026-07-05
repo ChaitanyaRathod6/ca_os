@@ -1,0 +1,155 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-50 Compliance Reminder",
+  "description": "Triggered via Compliance page 'Send Client Reminder' button. Looks up client phone from clients sheet, drafts an LLM WhatsApp reminder about the pending return, sends via WhatsApp, and returns success.",
+  "tags": ["compliance", "reminder", "whatsapp", "webhook", "ui"],
+  "template": {
+    "displayName": "WF-50 Compliance Reminder",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Send Client Reminder Button Clicked",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Lookup Client Phone",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "columnName": "name",
+            "searchValue": "{{trigger['body']['client_name']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Extract Phone & Compliance Context",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "clientRows": "{{step_1['data']}}",
+              "body": "{{trigger['body']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const clientRows = inputs.clientRows || [];\n  const body = inputs.body || {};\n\n  const clientRecord = clientRows[0] || {};\n  const clientVals = clientRecord.values || clientRecord;\n  const phone = clientVals.ownerPhone || clientVals.phone || clientRecord.ownerPhone || clientRecord.phone || '';\n\n  const compliance_id = body.compliance_id || '';\n  const client_name = body.client_name || 'Valued Client';\n  const return_type = body.return_type || 'pending return';\n  const due_date = body.due_date || '';\n\n  return { compliance_id, client_name, return_type, due_date, phone };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Draft Compliance Reminder",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a CA firm assistant. Draft a short, polite 2-3 line WhatsApp message reminding a client about an upcoming compliance deadline.\n\nClient: {{step_2['client_name']}}\nReturn Type: {{step_2['return_type']}}\nDue Date: {{step_2['due_date']}}\n\nUse the client's first name. Warm, professional tone. Gently remind them the return is pending and request they provide documents if needed. Write ONLY the message, no markdown or quotes.",
+                "temperature": 0.7,
+                "maxTokens": "500"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Send WhatsApp to Client",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "to": "{{step_2['phone']}}",
+                  "text": "{{step_3['data']['response']}}"
+                },
+                "pieceName": "@puchoaistudio/tool-whatsapp",
+                "actionName": "sendMessage",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "to": { "type": "MANUAL" },
+                  "text": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Return Success",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "compliance_id": "{{step_2['compliance_id']}}",
+                      "client_name": "{{step_2['client_name']}}",
+                      "return_type": "{{step_2['return_type']}}",
+                      "phone": "{{step_2['phone']}}",
+                      "message": "{{step_3['data']['response']}}"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

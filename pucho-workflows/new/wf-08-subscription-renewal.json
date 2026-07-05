@@ -1,0 +1,183 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-08 Subscription Renewal",
+  "description": "Receives subscription_id and renewal_period via webhook. Reads serviceSubscriptions, updates end_date, inserts billing charge to billingLedger, sends WhatsApp confirmation.",
+  "tags": ["subscription", "renewal", "billing", "whatsapp", "webhook"],
+  "template": {
+    "displayName": "WF-08 Subscription Renewal",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Subscription Renewal Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Find Subscription by ID",
+        "valid": true,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "1913334534",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['subscription_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Compute Renewal Details",
+          "valid": true,
+          "settings": {
+            "input": { "rowData": "{{step_1['data']}}", "step1": "{{step_1}}", "columns": "{{step_1['columns']}}", "body": "{{trigger['body']}}" },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const body = inputs.body || {};\n\n  let sheetData = inputs.rowData || inputs.data || [];\n\n  if (sheetData && typeof sheetData === 'object' && !Array.isArray(sheetData)) {\n    if (sheetData.A !== undefined) {\n      sheetData = [{ values: sheetData }];\n    } else {\n      sheetData = [sheetData];\n    }\n  }\n  if (!Array.isArray(sheetData) || sheetData.length === 0) {\n    return {\n      found: false,\n      error: 'subscription_not_found',\n      message: 'No subscription row was received.'\n    };\n  }\n\n  const record = sheetData[0];\n  const rowNumber = record.row ?? null;\n  const values = record.values || record;\n\n  if (!values || typeof values !== 'object' || !values.A) {\n    return {\n      found: false,\n      error: 'subscription_not_found',\n      message: 'No subscription row was received.'\n    };\n  }\n\n  const sub = {\n    id:            (values.A || values.id   || '').toString(),\n    client:        (values.B || values.client || '').toString(),\n    clientid:      (values.C || values.clientid || '').toString(),\n    service:       (values.D || values.service || '').toString(),\n    price:          Number(values.E || values.price  || 0),\n    startdate:     (values.F || values.startdate || '').toString(),\n    enddate:       (values.G || values.enddate || '').toString(),\n    status:        (values.H || values.status || '').toString().toLowerCase(),\n    paymentstatus: (values.I || values.paymentstatus || '').toString(),\n    autorenew:     (values.J || values.autorenew || '').toString()\n  };\n\n  const period  = Number(body.renewal_period) || 12;\n  const oldEnd  = sub.enddate ? new Date(sub.enddate) : new Date();\n  const newEnd  = new Date(oldEnd);\n  newEnd.setMonth(newEnd.getMonth() + period);\n\n  const amount = sub.price * period;\n  const tax    = 0;\n  const total  = amount + tax;\n\n  const now = new Date();\n  const month = now.getFullYear() +\n    '-' + String(now.getMonth() + 1).padStart(2, '0');\n  const uniqueId = Date.now().toString(36).toUpperCase() +\n    Math.random().toString(36).slice(2, 6).toUpperCase();\n  const invoiceNo = 'REN-' + sub.id + '-' + uniqueId;\n\n  return {\n    found:         true,\n    row_number:    rowNumber,\n    client_id:     sub.clientid,\n    month:         month,\n    invoice_no:    invoiceNo,\n    amount:        amount,\n    tax:           tax,\n    total:         total,\n    status:        'Pending',\n    sent_date:     '',\n    paid_date:     '',\n\n    subscription_id: body.subscription_id || sub.id,\n    client_name:     sub.client,\n    service:         sub.service,\n    start_date:      sub.startdate,\n    old_end_date:    sub.enddate,\n    new_end_date:    newEnd.toISOString().slice(0, 10),\n    renewal_period:  period,\n    payment_status:  sub.paymentstatus,\n    auto_renew:      sub.autorenew,\n\n    charge:        amount,\n    price:         sub.price,\n    client_phone:  body.client_phone || ''\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Update Subscription End Date",
+            "valid": true,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "1913334534",
+                "columnName": "id",
+                "searchValue": "{{trigger['body']['subscription_id']}}",
+                "values": { "endDate": "{{step_2['new_end_date']}}", "status": "active" }
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "update_row",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "columnName": { "type": "MANUAL" },
+                "searchValue": { "type": "MANUAL" },
+                "values": { "type": "MANUAL", "schema": {} }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Insert Billing Ledger Entry",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "984565601",
+                  "as_string": false,
+                  "first_row_headers": true,
+                  "values": {
+                    "client_id": "{{step_2['client_id']}}",
+                    "month": "{{step_2['month']}}",
+                    "invoice_no": "{{step_2['invoice_no']}}",
+                    "amount": "{{step_2['charge']}}",
+                    "tax": "{{step_2['tax']}}",
+                    "total": "{{step_2['charge']}}",
+                    "status": "pending",
+                    "sent_date": "{{$now}}",
+                    "paid_date": ""
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": { "type": "MANUAL", "schema": {} }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp Confirmation",
+                "valid": true,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "{{step_2['client_phone']}}",
+                    "text": "Your {{step_2['service']}} subscription has been renewed for {{step_2['renewal_period']}} months. Valid until {{step_2['new_end_date']}}. Amount: Rs.{{step_2['charge']}} - CA Practice OS"
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": { "to": { "type": "MANUAL" }, "text": { "type": "MANUAL" } },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Return Success",
+                  "valid": true,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "responseType": "json",
+                      "fields": {
+                        "success": true,
+                        "subscription_id": "{{trigger['body']['subscription_id']}}",
+                        "row_number": "{{step_2['row_number']}}",
+                        "invoice_no": "{{step_2['invoice_no']}}",
+                        "new_end_date": "{{step_2['new_end_date']}}",
+                        "charge": "{{step_2['charge']}}",
+                        "message": "Subscription renewed successfully"
+                      },
+                      "respond": "stop"
+                    },
+                    "pieceName": "@puchoaistudio/tool-webhook",
+                    "actionName": "return_response",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "responseType": { "type": "MANUAL" },
+                      "fields": { "type": "MANUAL", "schema": {} },
+                      "respond": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

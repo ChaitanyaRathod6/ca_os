@@ -1,0 +1,241 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-16 Trigger GST Reconciliation",
+  "description": "Triggered via webhook. Creates a new GST reconciliation run, queries Tally using ask_tally_template for purchase data, stores run-level and invoice-level records in Google Sheets, and returns a success response.",
+  "tags": ["gst", "reconciliation", "tally", "webhook"],
+  "template": {
+    "displayName": "WF-16 Trigger GST Reconciliation",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When GST Recon Triggered via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "CODE",
+        "displayName": "Generate Run ID and Prepare Recon Run",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": { "webhook": "{{trigger['body']}}" },
+          "sourceCode": {
+            "code": "export const code = async (inputs) => {\n  const body = inputs.webhook || {};\n  const runId = 'RECON-' + Date.now();\n  const created_at = new Date().toISOString();\n  return {\n    run_id: runId,\n    client_id: body.client_id || '',\n    client_name: body.client_name || '',\n    gstin: body.gstin || '',\n    period: body.period || '',\n    twob_file_url: body.twob_file_url || '',\n    ca_phone: body.ca_phone || '',\n    status: 'pending',\n    created_at: created_at,\n    id: runId,\n    client: body.client_name || '',\n    period_col: body.period || '',\n    itc_at_risk: 0,\n    matched_count: 0,\n    mismatched_count: 0,\n    run_date: created_at,\n    gstr2b_count: 0,\n    books_count: 0,\n    duration_sec: 0,\n    triggered_by: body.ca_phone || 'system'\n  };\n};",
+            "packageJson": "{}"
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Insert Recon Run into gstReconRuns",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": 834894622,
+              "as_string": false,
+              "first_row_headers": true,
+              "includeTeamDrives": false,
+              "values": {
+                "A": "{{step_1['id']}}",
+                "B": "{{step_1['client']}}",
+                "C": "{{step_1['period_col']}}",
+                "D": "{{step_1['itc_at_risk']}}",
+                "E": "{{step_1['matched_count']}}",
+                "F": "{{step_1['mismatched_count']}}",
+                "G": "{{step_1['status']}}",
+                "H": "{{step_1['run_date']}}",
+                "I": "{{step_1['gstr2b_count']}}",
+                "J": "{{step_1['books_count']}}",
+                "K": "{{step_1['duration_sec']}}",
+                "L": "{{step_1['triggered_by']}}"
+              }
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "insert_row",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "values": {
+                "type": "MANUAL",
+                "schema": {
+                  "A": { "type": "SHORT_TEXT", "required": false, "displayName": "id", "defaultValue": "" },
+                  "B": { "type": "SHORT_TEXT", "required": false, "displayName": "client", "defaultValue": "" },
+                  "C": { "type": "SHORT_TEXT", "required": false, "displayName": "period", "defaultValue": "" },
+                  "D": { "type": "SHORT_TEXT", "required": false, "displayName": "itc_at_risk", "defaultValue": "" },
+                  "E": { "type": "SHORT_TEXT", "required": false, "displayName": "matched_count", "defaultValue": "" },
+                  "F": { "type": "SHORT_TEXT", "required": false, "displayName": "mismatched_count", "defaultValue": "" },
+                  "G": { "type": "SHORT_TEXT", "required": false, "displayName": "status", "defaultValue": "" },
+                  "H": { "type": "SHORT_TEXT", "required": false, "displayName": "run_date", "defaultValue": "" },
+                  "I": { "type": "SHORT_TEXT", "required": false, "displayName": "gstr2b_count", "defaultValue": "" },
+                  "J": { "type": "SHORT_TEXT", "required": false, "displayName": "books_count", "defaultValue": "" },
+                  "K": { "type": "SHORT_TEXT", "required": false, "displayName": "duration_sec", "defaultValue": "" },
+                  "L": { "type": "SHORT_TEXT", "required": false, "displayName": "triggered_by", "defaultValue": "" }
+                }
+              }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Query Tally for Purchase Data",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "tallyconnection": "",
+                "template": "",
+                "variables": {
+                  "gstin": "{{step_1['gstin']}}",
+                  "period": "{{step_1['period']}}"
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-tallyconnection",
+              "actionName": "ask_tally_template",
+              "pieceVersion": "^2.1.5",
+              "propertySettings": {
+                "tallyconnection": { "type": "MANUAL" },
+                "template": { "type": "MANUAL" },
+                "variables": { "type": "MANUAL", "schema": {} }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Process Tally Response",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": { "tallyData": "{{step_3['data']}}", "runMeta": "{{step_1}}" },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const t = inputs.tallyData || '';\n  const meta = inputs.runMeta || {};\n  let entries = [];\n  try {\n    entries = JSON.parse(t);\n  } catch (e) {\n    const m = t.match(/\\[[\\s\\S]*\\]/);\n    try { entries = JSON.parse(m ? m[0] : '[]'); } catch (e2) {}\n  }\n  if (!Array.isArray(entries)) {\n    if (Array.isArray(entries.data)) entries = entries.data;\n    else if (Array.isArray(entries.vouchers)) entries = entries.vouchers;\n    else entries = [];\n  }\n  const rows = entries.map((entry) => {\n    const cgst = Number(entry.cgst || 0);\n    const sgst = Number(entry.sgst || 0);\n    const igst = Number(entry.igst || 0);\n    const tax_amount = cgst + sgst + igst;\n    const taxable_value = Number(entry.taxable_value || 0);\n    return {\n      run_id: meta.run_id || '',\n      vendor_name: entry.vendor_name || '',\n      vendor_gstin: entry.vendor_gstin || '',\n      invoice_no: entry.invoice_number || entry.invoice_no || '',\n      invoice_date: entry.invoice_date || '',\n      taxable_value: taxable_value,\n      tax_amount: tax_amount,\n      books_amount: taxable_value,\n      books_tax: tax_amount,\n      match_status: 'pending',\n      difference: 0,\n      action_taken: ''\n    };\n  });\n  return { run_id: meta.run_id, rows: rows, row_count: rows.length };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "LOOP",
+                "displayName": "Insert Each Recon Detail Row",
+                "valid": true,
+                "skip": false,
+                "settings": { "items": "{{step_4['rows']}}" },
+                "firstLoopAction": {
+                  "name": "step_5a",
+                  "type": "PIECE",
+                  "displayName": "Insert Detail into gstReconDetails",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                      "sheetId": 436570491,
+                      "as_string": false,
+                      "first_row_headers": true,
+                      "includeTeamDrives": false,
+                      "values": {
+                        "A": "{{step_5['item']['run_id']}}",
+                        "B": "{{step_5['item']['vendor_name']}}",
+                        "C": "{{step_5['item']['vendor_gstin']}}",
+                        "D": "{{step_5['item']['invoice_no']}}",
+                        "E": "{{step_5['item']['invoice_date']}}",
+                        "F": "{{step_5['item']['taxable_value']}}",
+                        "G": "{{step_5['item']['tax_amount']}}",
+                        "H": "{{step_5['item']['books_amount']}}",
+                        "I": "{{step_5['item']['books_tax']}}",
+                        "J": "{{step_5['item']['match_status']}}",
+                        "K": "{{step_5['item']['difference']}}",
+                        "L": "{{step_5['item']['action_taken']}}"
+                      }
+                    },
+                    "pieceName": "@puchoaistudio/tool-google-sheets",
+                    "actionName": "insert_row",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "spreadsheetId": { "type": "MANUAL" },
+                      "sheetId": { "type": "MANUAL" },
+                      "values": {
+                        "type": "MANUAL",
+                        "schema": {
+                          "A": { "type": "SHORT_TEXT", "required": false, "displayName": "run_id", "defaultValue": "" },
+                          "B": { "type": "SHORT_TEXT", "required": false, "displayName": "vendor_name", "defaultValue": "" },
+                          "C": { "type": "SHORT_TEXT", "required": false, "displayName": "vendor_gstin", "defaultValue": "" },
+                          "D": { "type": "SHORT_TEXT", "required": false, "displayName": "invoice_no", "defaultValue": "" },
+                          "E": { "type": "SHORT_TEXT", "required": false, "displayName": "invoice_date", "defaultValue": "" },
+                          "F": { "type": "SHORT_TEXT", "required": false, "displayName": "taxable_value", "defaultValue": "" },
+                          "G": { "type": "SHORT_TEXT", "required": false, "displayName": "tax_amount", "defaultValue": "" },
+                          "H": { "type": "SHORT_TEXT", "required": false, "displayName": "books_amount", "defaultValue": "" },
+                          "I": { "type": "SHORT_TEXT", "required": false, "displayName": "books_tax", "defaultValue": "" },
+                          "J": { "type": "SHORT_TEXT", "required": false, "displayName": "match_status", "defaultValue": "" },
+                          "K": { "type": "SHORT_TEXT", "required": false, "displayName": "difference", "defaultValue": "" },
+                          "L": { "type": "SHORT_TEXT", "required": false, "displayName": "action_taken", "defaultValue": "" }
+                        }
+                      }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+                  },
+                  "nextAction": null
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Return Result to Caller",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "responseType": "json",
+                      "fields": {
+                        "success": true,
+                        "run_id": "{{step_1['run_id']}}",
+                        "client_name": "{{step_1['client_name']}}",
+                        "gstin": "{{step_1['gstin']}}",
+                        "period": "{{step_1['period']}}",
+                        "invoice_count": "{{step_4['row_count']}}",
+                        "status": "processing"
+                      },
+                      "respond": "stop"
+                    },
+                    "pieceName": "@puchoaistudio/tool-webhook",
+                    "actionName": "return_response",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "responseType": { "type": "MANUAL" },
+                      "fields": { "type": "MANUAL", "schema": {} },
+                      "respond": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

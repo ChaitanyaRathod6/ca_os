@@ -1,0 +1,235 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-34 Bulk Invoice Processing",
+  "description": "Receives a list of invoice PDF URLs via webhook. Loops through each URL: runs OCR extraction (askImage/PDF), LLM parses structured JSON, and inserts each extracted invoice into the invoices sheet (97546527). Code node generates a batch processing summary. Sends a WhatsApp summary to the partner. Returns the complete processing report with success/failure counts.",
+  "tags": ["invoice", "bulk", "ocr", "processing", "automation"],
+  "template": {
+    "displayName": "WF-34 Bulk Invoice Processing",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Bulk Invoices Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "LOOP",
+        "displayName": "Loop Through Each Invoice PDF URL",
+        "valid": true,
+        "skip": false,
+        "settings": { "items": "{{trigger['body']['pdf_urls']}}" },
+        "firstLoopAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "OCR Extract Invoice Data",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "model": "gpt-4o",
+              "url": "{{step_1[loopItem]}}",
+              "query": "Extract from this Indian tax invoice: Invoice Number, Invoice Date (YYYY-MM-DD), Vendor Name, Vendor GSTIN, Taxable Value, CGST, SGST, IGST, Total Amount, HSN Code. List each field with value."
+            },
+            "pieceName": "@puchoaistudio/tool-ocr-analytics",
+            "actionName": "askImage/PDF",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "model": { "type": "MANUAL" },
+              "url": { "type": "MANUAL" },
+              "query": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": true }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Parse Structured Invoice JSON",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "Parse this OCR text into JSON: {\"invoice_no\":\"\",\"invoice_date\":\"YYYY-MM-DD\",\"vendor_name\":\"\",\"vendor_gstin\":\"\",\"taxable_value\":0,\"cgst\":0,\"sgst\":0,\"igst\":0,\"total\":0}. Return ONLY JSON.\n\n{{step_2['data']['response']}}",
+                "temperature": 0.2,
+                "maxTokens": "600"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Parse LLM Output & Prepare Invoice Record",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "llmOutput": "{{step_3['data']['response']}}",
+                  "pdfUrl": "{{step_1[loopItem]}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const t = inputs.llmOutput || '';\n  let inv = {};\n  try { inv = JSON.parse(t.match(/\\{[\\s\\S]*\\}/)?.[0] || t); } catch (e) { return { success: false, pdfUrl: inputs.pdfUrl }; }\n  const id = 'BULK-' + Date.now() + '-' + Math.floor(Math.random() * 10000);\n  return { success: true, id, invoice_no: inv.invoice_no || '', invoice_date: inv.invoice_date || '', vendor_name: inv.vendor_name || '', vendor_gstin: inv.vendor_gstin || '', taxable_value: inv.taxable_value || 0, cgst: inv.cgst || 0, sgst: inv.sgst || 0, igst: inv.igst || 0, total: inv.total || 0, pdf_url: inputs.pdfUrl, status: 'pending' };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Insert Invoice into Invoices Sheet",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": "97546527",
+                    "values": {
+                      "id": "{{step_4['id']}}",
+                      "invoice_no": "{{step_4['invoice_no']}}",
+                      "invoice_date": "{{step_4['invoice_date']}}",
+                      "vendor_name": "{{step_4['vendor_name']}}",
+                      "vendor_gstin": "{{step_4['vendor_gstin']}}",
+                      "taxable_value": "{{step_4['taxable_value']}}",
+                      "cgst": "{{step_4['cgst']}}",
+                      "sgst": "{{step_4['sgst']}}",
+                      "igst": "{{step_4['igst']}}",
+                      "total": "{{step_4['total']}}",
+                      "status": "pending"
+                    }
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "insert_row",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": { "type": "MANUAL" },
+                    "sheetId": { "type": "MANUAL" },
+                    "values": { "type": "MANUAL", "schema": {} }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": true },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_6",
+          "type": "CODE",
+          "displayName": "Generate Batch Processing Summary",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "pdfUrls": "{{trigger['body']['pdf_urls']}}",
+              "loopResults": "{{step_1}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const results = inputs.loopResults || [];\n  let success = 0, failed = 0;\n  const processed = [];\n  for (const r of results) {\n    if (r.success) { success++; processed.push(r.id); }\n    else failed++;\n  }\n  const total = (inputs.pdfUrls || []).length;\n  const msg = '\\u2705 *BULK INVOICE PROCESSING*\\nTotal: ' + total + '\\nProcessed: ' + success + '\\nFailed: ' + failed + '\\n\\u2014 CA Practice OS';\n  return { total, success, failed, processed, message: msg };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_7",
+            "type": "PIECE",
+            "displayName": "Send WhatsApp Summary to Partner",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "to": "91{{trigger['body']['partner_phone'] || '9876543210'}}",
+                "text": "{{step_6['message']}}"
+              },
+              "pieceName": "@puchoaistudio/tool-whatsapp",
+              "actionName": "sendMessage",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "to": { "type": "MANUAL" },
+                "text": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_8",
+              "type": "PIECE",
+              "displayName": "Return Processing Report",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "fields": {
+                    "success": true,
+                    "total": "{{step_6['total']}}",
+                    "processed": "{{step_6['success']}}",
+                    "failed": "{{step_6['failed']}}",
+                    "processed_ids": "{{step_6['processed']}}"
+                  },
+                  "respond": "stop"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

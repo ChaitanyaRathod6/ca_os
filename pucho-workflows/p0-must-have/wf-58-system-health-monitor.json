@@ -1,0 +1,245 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-58 System Health Monitor",
+  "description": "Runs every 6 hours. Checks connectivity to all key sheets (firmSettings, clients, complianceItems). Tracks failures and inserts status into systemHealth sheet. If any failures detected, sends WhatsApp alert to partner.",
+  "tags": ["system", "health", "monitor", "alert", "schedule"],
+  "template": {
+    "displayName": "WF-50 System Health Monitor",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every 6 Hours",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_x_hours",
+        "input": {
+          "hours": 6,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Get Current Timestamp",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "timeFormat": "YYYY-MM-DD HH:mm:ss",
+            "timeZone": "Asia/Kolkata"
+          },
+          "pieceName": "@puchoaistudio/tool-date-helper",
+          "actionName": "get_current_date",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "timeFormat": { "type": "MANUAL" },
+            "timeZone": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Check Firm Settings Sheet",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "1952093758",
+              "limit": 1
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": true }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Check Clients Sheet",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "501268765",
+                "limit": 1
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "limit": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Check Compliance Items Sheet",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "397389916",
+                  "limit": 1
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "get_all_rows",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "limit": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "CODE",
+                "displayName": "Analyze Health Check Results",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "timestamp": "{{step_1['data']}}",
+                    "firmSettingsCheck": "{{step_2}}",
+                    "clientsCheck": "{{step_3}}",
+                    "complianceCheck": "{{step_4}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const ts = inputs.timestamp || new Date().toISOString();\n  const sheets = ['firmSettings', 'clients', 'complianceItems'];\n  const results = [\n    { sheet: 'firmSettings', status: (inputs.firmSettingsCheck && inputs.firmSettingsCheck.data) ? 'OK' : 'FAIL' },\n    { sheet: 'clients', status: (inputs.clientsCheck && inputs.clientsCheck.data) ? 'OK' : 'FAIL' },\n    { sheet: 'complianceItems', status: (inputs.complianceCheck && inputs.complianceCheck.data) ? 'OK' : 'FAIL' }\n  ];\n  const failedSheets = results.filter(r => r.status === 'FAIL').map(r => r.sheet);\n  const allOk = failedSheets.length === 0;\n  let alertMsg = '';\n  if (!allOk) {\n    alertMsg = '\\u{1F6A8} *SYSTEM HEALTH ALERT*\\nTimestamp: ' + ts + '\\nFailed Sheets:\\n' + failedSheets.map(s => '  \\u2022 ' + s).join('\\n') + '\\n\\nCheck Google Sheets connectivity.';\n  }\n  return { timestamp: ts, results, failedSheets, allOk, alertMsg, failedCount: failedSheets.length };\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Insert Health Check into System Health Sheet",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                      "sheetId": "systemHealth",
+                      "values": {
+                        "timestamp": "{{step_5['timestamp']}}",
+                        "firmSettings": "{{step_5['results'][0]['status']}}",
+                        "clients": "{{step_5['results'][1]['status']}}",
+                        "complianceItems": "{{step_5['results'][2]['status']}}",
+                        "failedCount": "{{step_5['failedCount']}}",
+                        "allOk": "{{step_5['allOk']}}"
+                      }
+                    },
+                    "pieceName": "@puchoaistudio/tool-google-sheets",
+                    "actionName": "insert_row",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "spreadsheetId": { "type": "MANUAL" },
+                      "sheetId": { "type": "MANUAL" },
+                      "values": { "type": "MANUAL", "schema": {} }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": true },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "CODE",
+                    "displayName": "Check if Alert Needed",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "allOk": "{{step_5['allOk']}}",
+                        "alertMsg": "{{step_5['alertMsg']}}"
+                      },
+                      "sourceCode": {
+                        "code": "export const code = async (inputs) => {\n  const allOk = inputs.allOk === 'true' || inputs.allOk === true;\n  const alertMsg = inputs.alertMsg || '';\n  return { shouldSendAlert: !allOk, alertMsg, partnerPhone: '919876543210' };\n};",
+                        "packageJson": "{}"
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": false },
+                        "continueOnFailure": { "value": false }
+                      }
+                    },
+                    "nextAction": {
+                      "name": "step_8",
+                      "type": "PIECE",
+                      "displayName": "Send WhatsApp Alert to Partner",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "input": {
+                          "auth": "",
+                          "to": "{{step_7['partnerPhone']}}",
+                          "text": "{{step_7['alertMsg']}}"
+                        },
+                        "pieceName": "@puchoaistudio/tool-whatsapp",
+                        "actionName": "sendMessage",
+                        "pieceVersion": "^2.0.0",
+                        "propertySettings": {
+                          "to": { "type": "MANUAL" },
+                          "text": { "type": "MANUAL" }
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": {
+                          "retryOnFailure": { "value": false },
+                          "continueOnFailure": { "value": true }
+                        }
+                      },
+                      "nextAction": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

@@ -1,0 +1,11 @@
+key,value,description
+firm_name,CA Practice,Display name of the CA firm
+firm_gstin,27AAACA1234F1Z9,Firm GSTIN for invoice generation
+firm_pan,AAACA1234F,Firm PAN
+firm_address,"45, MG Road, Mumbai, Maharashtra 400001",Registered office address
+signatory_name,Sanjay Agarwal,Name on letterheads and notices
+signatory_designation,Partner,Designation of signatory
+default_currency,INR,Default currency for invoices
+whatsapp_enabled,true,WhatsApp integration status
+tally_integration,setu,Tally connection mode
+openai_key_configured,true,AI features enabled status

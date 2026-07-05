@@ -1,0 +1,194 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-51 Compliance Remind All (Bulk)",
+  "description": "Triggered via Compliance page 'Run Reminders Now' button. Receives an array of pending compliance items, looks up each client's phone, drafts LLM reminders, sends WhatsApp messages for all, and returns count of messages sent.",
+  "tags": ["compliance", "reminder", "bulk", "whatsapp", "webhook", "ui"],
+  "template": {
+    "displayName": "WF-51 Compliance Remind All (Bulk)",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Run Reminders Now Button Clicked",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "CODE",
+        "displayName": "Parse Items & Prepare Context",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "body": "{{trigger['body']}}"
+          },
+          "sourceCode": {
+            "code": "export const code = async (inputs) => {\n  const body = inputs.body || {};\n  const items = body.items || [];\n\n  const parsed = items.map(item => ({\n    compliance_id: item.id || '',\n    client_name: item.client || 'Valued Client',\n    return_type: item.returnType || 'pending return',\n    due_date: item.dueDate || ''\n  }));\n\n  const clientNames = [...new Set(parsed.map(p => p.client_name))];\n\n  return {\n    items: parsed,\n    client_names: clientNames,\n    total_count: parsed.length\n  };\n};",
+            "packageJson": "{}"
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read All Clients",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "501268765",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Match Items to Phones & Draft",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "items": "{{step_1['items']}}",
+                "clientRows": "{{step_2['data']}}",
+                "body": "{{trigger['body']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const items = inputs.items || [];\n  const clientRows = inputs.clientRows || [];\n\n  const phoneMap = {};\n  clientRows.forEach(row => {\n    const vals = row.values || row;\n    const name = vals.name || vals.B || '';\n    const phone = vals.ownerPhone || vals.phone || vals.I || '';\n    if (name) phoneMap[name.toLowerCase()] = phone;\n  });\n\n  const enriched = items.map(item => {\n    const phone = phoneMap[(item.client_name || '').toLowerCase()] || '';\n    return { ...item, phone };\n  });\n\n  const withPhone = enriched.filter(i => i.phone);\n  const withoutPhone = enriched.filter(i => !i.phone);\n\n  return { items: enriched, with_phone: withPhone.length, without_phone: withoutPhone.length, total: enriched.length };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "LLM Draft Bulk Reminder Messages",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "model": "gpt-4o",
+                  "query": "You are a CA firm assistant. The firm has multiple pending compliance deadlines for multiple clients. Write a short, polite 2-3 line WhatsApp message template that can be sent to each client. Use placeholders like [Client Name], [Return Type], and [Due Date] in the message.\n\nNumber of pending items: {{step_1['total_count']}}\n\nWrite ONLY the message template, no markdown or quotes. Friendly professional tone.",
+                  "temperature": 0.7,
+                  "maxTokens": "500"
+                },
+                "pieceName": "@puchoaistudio/tool-llm-ai",
+                "actionName": "askLlm",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "model": { "type": "MANUAL" },
+                  "query": { "type": "MANUAL" },
+                  "temperature": { "type": "MANUAL" },
+                  "maxTokens": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "CODE",
+                "displayName": "Prepare Per-Client Messages",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "items": "{{step_3['items']}}",
+                    "template": "{{step_4['data']['response']}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const items = inputs.items || [];\n  const template = inputs.template || 'Dear [Client Name], your [Return Type] is due on [Due Date]. Please share the required documents at the earliest.';\n\n  const messages = items.map(item => {\n    let text = template.replace(/\\[Client Name\\]/g, item.client_name || '');\n    text = text.replace(/\\[Return Type\\]/g, item.return_type || '');\n    text = text.replace(/\\[Due Date\\]/g, item.due_date || '');\n    return { compliance_id: item.compliance_id, client_name: item.client_name, return_type: item.return_type, due_date: item.due_date, phone: item.phone, text };\n  });\n\n  const toSend = messages.filter(m => m.phone && m.text);\n\n  return { messages: toSend, sent_count: toSend.length, total_items: items.length };\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "LOOP",
+                  "displayName": "Send WhatsApp to Each Client",
+                  "valid": true,
+                  "settings": { "items": "{{step_5['messages']}}" },
+                  "firstLoopAction": {
+                    "name": "step_6a",
+                    "type": "PIECE",
+                    "displayName": "Send WhatsApp to Client",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "to": "{{step_6['item']['phone']}}",
+                        "text": "{{step_6['item']['text']}}"
+                      },
+                      "pieceName": "@puchoaistudio/tool-whatsapp",
+                      "actionName": "sendMessage",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "to": { "type": "MANUAL" },
+                        "text": { "type": "MANUAL" }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+                    },
+                    "nextAction": null
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Return Success with Count",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "responseType": "json",
+                        "fields": {
+                          "success": true,
+                          "sent_count": "{{step_5['sent_count']}}",
+                          "total_items": "{{step_5['total_items']}}"
+                        },
+                        "respond": "stop"
+                      },
+                      "pieceName": "@puchoaistudio/tool-webhook",
+                      "actionName": "return_response",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "responseType": { "type": "MANUAL" },
+                        "fields": { "type": "MANUAL", "schema": {} },
+                        "respond": { "type": "MANUAL" }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                    },
+                    "nextAction": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

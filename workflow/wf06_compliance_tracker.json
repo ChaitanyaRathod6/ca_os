@@ -1,0 +1,292 @@
+{
+  "created": "1777355490604",
+  "updated": "1777355490604",
+  "name": "WF06 - Compliance Deadline Tracker",
+  "description": "Daily compliance sentinel that checks upcoming due dates (GSTR-1, GSTR-3B, ITR, TDS) across all clients, generates polite reminder messages, sends them via WhatsApp, and updates reminder status in Supabase. Triggered on-demand via webhook — pair with a schedule-triggered flow that calls this webhook daily at 08:00 IST.",
+  "tags": [],
+  "pieces": [
+    "@puchoaistudio/tool-http",
+    "@puchoaistudio/tool-llm-ai",
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-whatsapp"
+  ],
+  "template": {
+    "displayName": "WF06 - Compliance Deadline Tracker",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "PIECE_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "2.0.4",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "propertySettings": {
+          "authType": { "type": "MANUAL" },
+          "authFields": { "type": "MANUAL", "schema": {} },
+          "liveMarkdown": { "type": "MANUAL" },
+          "syncMarkdown": { "type": "MANUAL" },
+          "testMarkdown": { "type": "MANUAL" }
+        },
+        "sampleData": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "skip": false,
+        "type": "PIECE",
+        "valid": true,
+        "displayName": "Return Early ACK",
+        "settings": {
+          "pieceName": "@puchoaistudio/tool-webhook",
+          "actionName": "return_response",
+          "pieceVersion": "2.0.4",
+          "input": {
+            "responseType": "json",
+            "fields": {
+              "status": "accepted",
+              "message": "Compliance check queued"
+            },
+            "respond": "Respond and Continue"
+          },
+          "propertySettings": {
+            "responseType": { "type": "MANUAL" },
+            "fields": {
+              "type": "MANUAL",
+              "schema": {
+                "status": "accepted",
+                "message": "Compliance check queued"
+              }
+            },
+            "respond": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "skip": false,
+          "type": "PIECE",
+          "valid": true,
+          "displayName": "Fetch Pending Compliance Items",
+          "settings": {
+            "pieceName": "@puchoaistudio/tool-http",
+            "actionName": "send_request",
+            "pieceVersion": "2.0.0",
+            "input": {
+              "method": "GET",
+              "url": "{{trigger['body']['supabase_url']}}/rest/v1/compliance_items?select=id,client_name,return_type,due_date,owner_phone,owner_name&status=eq.pending&order=due_date.asc",
+              "headers": {
+                "apikey": "{{trigger['body']['supabase_key']}}",
+                "Authorization": "Bearer {{trigger['body']['supabase_key']}}",
+                "Accept": "application/json"
+              },
+              "queryParams": {},
+              "authType": "NONE",
+              "authFields": {},
+              "body_type": "none",
+              "body": {},
+              "response_is_binary": false,
+              "use_proxy": false,
+              "proxy_settings": {}
+            },
+            "propertySettings": {
+              "method": { "type": "MANUAL" },
+              "url": { "type": "MANUAL" },
+              "headers": { "type": "MANUAL", "schema": {} },
+              "queryParams": { "type": "MANUAL", "schema": {} },
+              "authType": { "type": "MANUAL" },
+              "authFields": { "type": "MANUAL", "schema": {} },
+              "body_type": { "type": "MANUAL" },
+              "body": { "type": "MANUAL", "schema": {} },
+              "response_is_binary": { "type": "MANUAL" },
+              "use_proxy": { "type": "MANUAL" },
+              "proxy_settings": { "type": "MANUAL", "schema": {} }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "skip": false,
+            "type": "CODE",
+            "valid": true,
+            "displayName": "Filter by Date and Prepare for LLM",
+            "settings": {
+              "input": {
+                "httpBody": "{{step_2['body']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const raw = inputs.httpBody || \"{}\";\n  let records = [];\n  try {\n    const parsed = typeof raw === \"string\" ? JSON.parse(raw) : raw;\n    records = Array.isArray(parsed) ? parsed : [];\n  } catch (e) {\n    return { items: [], count: 0 };\n  }\n  const today = new Date();\n  today.setHours(0, 0, 0, 0);\n  const cutoff = new Date(today);\n  cutoff.setDate(cutoff.getDate() + 5);\n  const dueItems = records.filter(r => {\n    if (!r.due_date) return false;\n    const due = new Date(r.due_date);\n    return due <= cutoff;\n  });\n  const items = dueItems.map(r => ({\n    id: r.id,\n    client_name: r.client_name || r.owner_name || \"Client\",\n    return_type: r.return_type || \"Return\",\n    due_date: r.due_date || \"\",\n    owner_phone: r.owner_phone || \"\"\n  }));\n  return { items, count: items.length };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "displayName": "Generate Reminder Messages (LLM)",
+              "settings": {
+                "pieceName": "@puchoaistudio/tool-llm-ai",
+                "actionName": "askLlm",
+                "pieceVersion": "2.1.1",
+                "input": {
+                  "model": "{\"modelValue\":\"openai/gpt-5-mini\",\"providerName\":\"OpenRouter\"}",
+                  "query": "You are a compliance assistant for an Indian CA firm. For each compliance item below, generate a short, professional WhatsApp reminder message in English.\n\nReturn ONLY a valid JSON array. Each element must have exactly these two keys:\n- \"id\": the record id from the input\n- \"message\": the reminder text (max 200 characters, must mention client name, return type, and due date politely)\n\nExample output:\n[{\"id\": \"abc-123\", \"message\": \"Dear ABC Pvt Ltd, your GSTR-3B for June 2026 is due on 20th June. Please share the data by 18th June to avoid last-minute rush. Regards, CA Firm\"}]\n\nCompliance items:\n{{step_3['items']}}",
+                  "temperature": 0.3,
+                  "puchoModelKey": "openai/gpt-5-mini",
+                  "puchoProviderName": "OpenRouter"
+                },
+                "propertySettings": {
+                  "model": { "type": "MANUAL" },
+                  "puchoModelKey": { "type": "MANUAL", "schema": {} },
+                  "puchoProviderName": { "type": "MANUAL", "schema": {} },
+                  "query": { "type": "MANUAL" },
+                  "temperature": { "type": "MANUAL" },
+                  "maxTokens": { "type": "MANUAL" },
+                  "maxTokensNote": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "skip": false,
+                "type": "CODE",
+                "valid": true,
+                "displayName": "Parse LLM Response and Merge",
+                "settings": {
+                  "input": {
+                    "llmOutput": "{{step_4['data']['response']}}",
+                    "items": "{{step_3['items']}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const llmText = inputs.llmOutput || \"\";\n  const itemsJson = inputs.items || \"[]\";\n  let items = [];\n  try {\n    items = typeof itemsJson === \"string\" ? JSON.parse(itemsJson) : itemsJson;\n  } catch (e) {\n    items = [];\n  }\n  const m = llmText.match(/\\[[\\s\\S]*\\]/);\n  let reminders = [];\n  try {\n    reminders = JSON.parse(m ? m[0] : llmText);\n  } catch (e) {\n    reminders = [];\n  }\n  const merged = reminders.map(r => {\n    const orig = items.find(i => String(i.id) === String(r.id)) || {};\n    return {\n      id: orig.id || r.id,\n      client_name: orig.client_name || \"\",\n      return_type: orig.return_type || \"\",\n      due_date: orig.due_date || \"\",\n      owner_phone: orig.owner_phone || \"\",\n      message: r.message || \"\"\n    };\n  });\n  return { reminders: merged, count: merged.length };\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "LOOP_ON_ITEMS",
+                  "valid": true,
+                  "displayName": "Process Each Deadline",
+                  "settings": {
+                    "items": "{{step_5['reminders']}}",
+                    "firstLoopAction": {
+                      "name": "step_6a",
+                      "skip": false,
+                      "type": "PIECE",
+                      "valid": true,
+                      "displayName": "Send WhatsApp Reminder",
+                      "settings": {
+                        "pieceName": "@puchoaistudio/tool-whatsapp",
+                        "actionName": "sendMessage",
+                        "pieceVersion": "2.1.1",
+                        "input": {
+                          "auth": "",
+                          "phone_number_id": "",
+                          "to": "{{step_6['owner_phone']}}",
+                          "text": "{{step_6['message']}}"
+                        },
+                        "propertySettings": {
+                          "auth": { "type": "MANUAL" },
+                          "phone_number_id": { "type": "MANUAL" },
+                          "to": { "type": "MANUAL" },
+                          "text": { "type": "MANUAL" }
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": {
+                          "retryOnFailure": { "value": false },
+                          "continueOnFailure": { "value": true }
+                        }
+                      },
+                      "nextAction": {
+                        "name": "step_6b",
+                        "skip": false,
+                        "type": "PIECE",
+                        "valid": true,
+                        "displayName": "Update Reminder Status to Sent",
+                        "settings": {
+                          "pieceName": "@puchoaistudio/tool-http",
+                          "actionName": "send_request",
+                          "pieceVersion": "2.0.0",
+                          "input": {
+                            "method": "PATCH",
+                            "url": "{{trigger['body']['supabase_url']}}/rest/v1/compliance_items?id=eq.{{step_6['id']}}",
+                            "headers": {
+                              "apikey": "{{trigger['body']['supabase_key']}}",
+                              "Authorization": "Bearer {{trigger['body']['supabase_key']}}",
+                              "Content-Type": "application/json",
+                              "Prefer": "return=minimal"
+                            },
+                            "queryParams": {},
+                            "authType": "NONE",
+                            "authFields": {},
+                            "body_type": "JSON",
+                            "body": {
+                              "reminder_state": "sent_today"
+                            },
+                            "response_is_binary": false,
+                            "use_proxy": false,
+                            "proxy_settings": {}
+                          },
+                          "propertySettings": {
+                            "method": { "type": "MANUAL" },
+                            "url": { "type": "MANUAL" },
+                            "headers": { "type": "MANUAL", "schema": {} },
+                            "queryParams": { "type": "MANUAL", "schema": {} },
+                            "authType": { "type": "MANUAL" },
+                            "authFields": { "type": "MANUAL", "schema": {} },
+                            "body_type": { "type": "MANUAL" },
+                            "body": { "type": "MANUAL", "schema": {} },
+                            "response_is_binary": { "type": "MANUAL" },
+                            "use_proxy": { "type": "MANUAL" },
+                            "proxy_settings": { "type": "MANUAL", "schema": {} }
+                          },
+                          "sampleData": {},
+                          "errorHandlingOptions": {
+                            "retryOnFailure": { "value": true },
+                            "continueOnFailure": { "value": true }
+                          }
+                        },
+                        "nextAction": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

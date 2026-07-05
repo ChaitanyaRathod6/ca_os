@@ -1,0 +1,162 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-13 Monthly Compliance Report",
+  "description": "Runs on the 1st of every month at 9 AM IST. Reads previous month compliance items, calculates filing rate, uses LLM to generate a narrative report, creates a Google Drive file, and sends a WhatsApp link to the partner.",
+  "tags": ["compliance", "monthly", "report", "google-drive", "whatsapp"],
+  "template": {
+    "displayName": "WF-13 Monthly Compliance Report",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "1st of Every Month at 9 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_month",
+        "input": {
+          "day_of_the_month": 1,
+          "hour_of_the_day": 9,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Compliance Items",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "397389916",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Calculate Monthly Compliance Metrics",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "complianceRows": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.complianceRows || [];\n  const now = new Date();\n  const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);\n  const monthStart = new Date(prevMonth.getFullYear(), prevMonth.getMonth(), 1);\n  const monthEnd = new Date(now.getFullYear(), now.getMonth(), 0);\n\n  const monthItems = rows.filter(r => {\n    const due = new Date(r.dueDate || r.due_date || 0);\n    return due >= monthStart && due <= monthEnd;\n  });\n\n  const filed = monthItems.filter(r => { const s = (r.status || '').toLowerCase(); return s === 'filed' || s === 'completed'; }).length;\n  const pending = monthItems.filter(r => { const s = (r.status || '').toLowerCase(); return s !== 'filed' && s !== 'completed'; }).length;\n  const rate = monthItems.length > 0 ? Math.round((filed / monthItems.length) * 100) : 0;\n\n  const monthName = prevMonth.toLocaleString('default', { month: 'long' });\n  const year = prevMonth.getFullYear();\n\n  return {\n    month: monthName, year,\n    total: monthItems.length, filed, pending,\n    filingRate: rate,\n    monthLabel: `${monthName} ${year}`\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Generate Monthly Report Narrative",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a CA firm compliance head. Generate a monthly compliance report for {{step_2['monthLabel']}}.\n\nMetrics:\n- Total Returns Due: {{step_2['total']}}\n- Filed on Time: {{step_2['filed']}}\n- Pending/Overdue: {{step_2['pending']}}\n- Filing Rate: {{step_2['filingRate']}}%\n\nWrite a professional report with:\n1. Executive Summary (2 lines)\n2. Key Metrics section\n3. Performance Analysis\n4. Recommendations\n\nKeep it concise and actionable. Use professional tone.",
+                "temperature": 0.4,
+                "maxTokens": "1000"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Upload Report to Google Drive",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "title": "Compliance Report - {{step_2['monthLabel']}}",
+                  "file": "{{step_3['data']['response']}}",
+                  "folder_id": ""
+                },
+                "pieceName": "@puchoaistudio/tool-google-drive",
+                "actionName": "upload_gdrive_file",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "title": { "type": "MANUAL" },
+                  "file": { "type": "MANUAL" },
+                  "folder_id": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp to Partner with Drive Link",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "919876543210",
+                    "text": "\\u{1F4CA} *Monthly Compliance Report*\n\n{{step_2['monthLabel']}}\n\nTotal: {{step_2['total']}} | Filed: {{step_2['filed']}} | Filing Rate: {{step_2['filingRate']}}%\n\nFull report uploaded to Drive: {{step_4['data']['fileUrl'] || 'Check Google Drive'}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": { "type": "MANUAL" },
+                    "text": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

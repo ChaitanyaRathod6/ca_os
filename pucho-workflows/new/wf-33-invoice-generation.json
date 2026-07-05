@@ -1,0 +1,298 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-33 Invoice Generation from Template",
+  "description": "Receives client_id, items array, and period via webhook. Reads client details from clients sheet (501268765) and firm details from firmSettings (1952093758). Code node computes the invoice: generates invoice_no, calculates tax amounts, and totals. Inserts the invoice into the invoices sheet (97546527) and billingLedger. LLM formats a professional invoice message. Returns the complete invoice data.",
+  "tags": ["invoice", "generation", "billing", "client", "automation"],
+  "template": {
+    "displayName": "WF-33 Invoice Generation from Template",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Invoice Generation Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Client Details",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['client_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Firm Settings",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "1952093758",
+              "limit": 1
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Compute Invoice with Tax & Generate ID",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "clientRows": "{{step_1['data']}}",
+                "firmRows": "{{step_2['data']}}",
+                "items": "{{trigger['body']['items']}}",
+                "period": "{{trigger['body']['period']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const clientRows = Array.isArray(inputs.clientRows) ? inputs.clientRows : [];\n  const firmRows = Array.isArray(inputs.firmRows) ? inputs.firmRows : [];\n  const items = inputs.items || [];\n  const period = inputs.period || '';\n\n  if (clientRows.length === 0) return { error: 'client_not_found' };\n\n  const getCol = (row, ...keys) => {\n    if (!row) return '';\n    const vals = row.values || {};\n    for (const k of keys) {\n      if (row[k] !== undefined && row[k] !== null && row[k] !== '') return row[k];\n      if (vals[k] !== undefined && vals[k] !== null && vals[k] !== '') return vals[k];\n    }\n    return '';\n  };\n\n  const client = clientRows[0];\n\n  const getSetting = (rows, key) => {\n    const row = rows.find(r => {\n      const vals = r.values || {};\n      return (vals['A'] === key || vals.A === key || r.key === key);\n    });\n    if (!row) return '';\n    const vals = row.values || {};\n    return vals['B'] || vals.B || row.value || '';\n  };\n\n  const clientId = getCol(client, 'id', 'clientId', 'A');\n  const clientName = getCol(client, 'name', 'clientName', 'B');\n  const clientGstin = getCol(client, 'gstin', 'GSTIN', 'C');\n  const clientAddress = getCol(client, 'address', 'K');\n  const clientPhone = getCol(client, 'phone', 'ownerPhone', 'I');\n\n  const firmName = getSetting(firmRows, 'firm_name');\n  const firmGstin = getSetting(firmRows, 'firm_gstin');\n  const firmAddress = getSetting(firmRows, 'firm_address');\n  const firmPhone = getSetting(firmRows, 'firm_phone');\n\n  const invoiceNo = 'CA-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(Math.floor(Math.random() * 10000)).padStart(4, '0');\n  const invoiceId = 'INV-' + Date.now();\n\n  let subtotal = 0;\n  const lineItems = items.map(it => {\n    const amt = Number(it.amount || 0);\n    subtotal += amt;\n    return { description: it.description || 'Service', hsn: it.hsn || '9983', amount: amt };\n  });\n\n  const cgst = Math.round(subtotal * 0.09 * 100) / 100;\n  const sgst = Math.round(subtotal * 0.09 * 100) / 100;\n  const total = subtotal + cgst + sgst;\n  const taxTotal = cgst + sgst;\n  const invoiceDate = new Date().toISOString().slice(0, 10);\n  const dueDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);\n\n  return {\n    id: invoiceId,\n    client: clientName,\n    clientId: clientId,\n    vendor: firmName,\n    amount: total,\n    taxAmount: taxTotal,\n    date: invoiceDate,\n    status: 'pending',\n    invoiceNo: invoiceNo,\n    vendorGstin: firmGstin,\n    category: 'Sales',\n    billing_client_id: clientId,\n    billing_month: period,\n    billing_invoice_no: invoiceNo,\n    billing_amount: subtotal,\n    billing_tax: taxTotal,\n    billing_total: total,\n    billing_status: 'pending',\n    billing_sent_date: '',\n    billing_paid_date: '',\n    invoiceId: invoiceId,\n    invoiceDate: invoiceDate,\n    dueDate: dueDate,\n    period: period,\n    firmName: firmName,\n    firmGstin: firmGstin,\n    firmAddress: firmAddress,\n    firmPhone: firmPhone,\n    clientName: clientName,\n    clientGstin: clientGstin,\n    clientAddress: clientAddress,\n    clientPhone: clientPhone,\n    items: lineItems,\n    subtotal: subtotal,\n    cgst: cgst,\n    sgst: sgst,\n    total: total\n  };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Insert Invoice into Invoices Sheet",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "97546527",
+                  "as_string": false,
+                  "first_row_headers": true,
+                  "values": {
+                    "id": "{{step_3['id']}}",
+                    "client": "{{step_3['client']}}",
+                    "clientId": "{{step_3['clientId']}}",
+                    "vendor": "{{step_3['vendor']}}",
+                    "amount": "{{step_3['amount']}}",
+                    "taxAmount": "{{step_3['taxAmount']}}",
+                    "date": "{{step_3['date']}}",
+                    "status": "{{step_3['status']}}",
+                    "invoiceNo": "{{step_3['invoiceNo']}}",
+                    "vendorGstin": "{{step_3['vendorGstin']}}",
+                    "category": "{{step_3['category']}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": { "type": "MANUAL", "schema": {} }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Insert Entry into Billing Ledger",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": "984565601",
+                    "as_string": false,
+                    "first_row_headers": true,
+                    "values": {
+                      "client_id": "{{step_3['billing_client_id']}}",
+                      "month": "{{step_3['billing_month']}}",
+                      "invoice_no": "{{step_3['billing_invoice_no']}}",
+                      "amount": "{{step_3['billing_amount']}}",
+                      "tax": "{{step_3['billing_tax']}}",
+                      "total": "{{step_3['billing_total']}}",
+                      "status": "{{step_3['billing_status']}}",
+                      "sent_date": "{{step_3['billing_sent_date']}}",
+                      "paid_date": "{{step_3['billing_paid_date']}}"
+                    }
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "insert_row",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": { "type": "MANUAL" },
+                    "sheetId": { "type": "MANUAL" },
+                    "values": { "type": "MANUAL", "schema": {} }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": true },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "LLM Format Professional Invoice Message",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "model": "gpt-4o",
+                      "query": "You are a CA firm assistant sending an invoice to a client. Draft a warm, professional invoice message for WhatsApp (3-4 lines). Include invoice number and total. Use the client's first name.\n\nFirm: {{step_3['firmName']}}\nClient: {{step_3['clientName']}}\nInvoice No: {{step_3['invoiceNo']}}\nPeriod: {{step_3['period']}}\nAmount: Rs. {{step_3['total']}}\nDue Date: {{step_3['dueDate']}}\n\nWrite ONLY the message. No signatures, no markdown.",
+                      "temperature": 0.7,
+                      "maxTokens": "500"
+                    },
+                    "pieceName": "@puchoaistudio/tool-llm-ai",
+                    "actionName": "askLlm",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "model": { "type": "MANUAL" },
+                      "query": { "type": "MANUAL" },
+                      "temperature": { "type": "MANUAL" },
+                      "maxTokens": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": true }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Return Generated Invoice Data",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "responseType": "json",
+                        "body": {
+                          "success": true,
+                          "invoice_id": "{{step_3['id']}}",
+                          "invoice_no": "{{step_3['invoiceNo']}}",
+                          "client_name": "{{step_3['client']}}",
+                          "client_id": "{{step_3['clientId']}}",
+                          "vendor": "{{step_3['vendor']}}",
+                          "amount": "{{step_3['amount']}}",
+                          "taxAmount": "{{step_3['taxAmount']}}",
+                          "date": "{{step_3['date']}}",
+                          "status": "{{step_3['status']}}",
+                          "vendorGstin": "{{step_3['vendorGstin']}}",
+                          "category": "{{step_3['category']}}",
+                          "subtotal": "{{step_3['subtotal']}}",
+                          "cgst": "{{step_3['cgst']}}",
+                          "sgst": "{{step_3['sgst']}}",
+                          "total": "{{step_3['total']}}",
+                          "due_date": "{{step_3['dueDate']}}",
+                          "message": "{{step_6['data']['response']}}",
+                          "billing_month": "{{step_3['billing_month']}}",
+                          "billing_amount": "{{step_3['billing_amount']}}",
+                          "billing_tax": "{{step_3['billing_tax']}}",
+                          "billing_total": "{{step_3['billing_total']}}"
+                        },
+                        "fields": {
+                          "success": true,
+                          "invoice_id": "{{step_3['id']}}",
+                          "invoice_no": "{{step_3['invoiceNo']}}",
+                          "client_name": "{{step_3['client']}}",
+                          "client_id": "{{step_3['clientId']}}",
+                          "vendor": "{{step_3['vendor']}}",
+                          "amount": "{{step_3['amount']}}",
+                          "taxAmount": "{{step_3['taxAmount']}}",
+                          "date": "{{step_3['date']}}",
+                          "status": "{{step_3['status']}}",
+                          "vendorGstin": "{{step_3['vendorGstin']}}",
+                          "category": "{{step_3['category']}}",
+                          "subtotal": "{{step_3['subtotal']}}",
+                          "cgst": "{{step_3['cgst']}}",
+                          "sgst": "{{step_3['sgst']}}",
+                          "total": "{{step_3['total']}}",
+                          "due_date": "{{step_3['dueDate']}}",
+                          "message": "{{step_6['data']['response']}}",
+                          "billing_month": "{{step_3['billing_month']}}",
+                          "billing_amount": "{{step_3['billing_amount']}}",
+                          "billing_tax": "{{step_3['billing_tax']}}",
+                          "billing_total": "{{step_3['billing_total']}}"
+                        },
+                        "respond": "stop"
+                      },
+                      "pieceName": "@puchoaistudio/tool-webhook",
+                      "actionName": "return_response",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "responseType": { "type": "MANUAL" },
+                        "fields": { "type": "MANUAL", "schema": {} },
+                        "respond": { "type": "MANUAL" }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": false },
+                        "continueOnFailure": { "value": false }
+                      }
+                    },
+                    "nextAction": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

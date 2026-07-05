@@ -1,0 +1,191 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-57 Weekly Data Backup",
+  "description": "Runs every Sunday at 2 AM IST. Reads all 11 sheets (clients through serviceSubscriptions). Code creates a backup timestamp. Loops through each sheet: exports data as CSV and uploads to Google Drive in a Backup folder. Sends WhatsApp summary to partner.",
+  "tags": ["backup", "data", "weekly", "drive", "schedule"],
+  "template": {
+    "displayName": "WF-49 Weekly Data Backup",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Sunday at 2 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_week",
+        "input": {
+          "day_of_the_week": 0,
+          "hour_of_the_day": 2,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Get Current Timestamp",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "timeFormat": "YYYY-MM-DD HH-mm-ss",
+            "timeZone": "Asia/Kolkata"
+          },
+          "pieceName": "@puchoaistudio/tool-date-helper",
+          "actionName": "get_current_date",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "timeFormat": { "type": "MANUAL" },
+            "timeZone": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Prepare Backup Sheet List",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "timestamp": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const ts = inputs.timestamp || new Date().toISOString().slice(0, 19).replace(/:/g, '-');\n  const sheets = [\n    { name: 'clients', gid: '501268765' },\n    { name: 'complianceItems', gid: '397389916' },\n    { name: 'notices', gid: '664138993' },\n    { name: 'documents', gid: '1432980608' },\n    { name: 'misReports', gid: '1136148940' },\n    { name: 'invoices', gid: '97546527' },\n    { name: 'regulatoryUpdates', gid: '672189500' },\n    { name: 'firmSettings', gid: '1952093758' },\n    { name: 'firmBilling', gid: '110651398' },\n    { name: 'gstReconRuns', gid: '834894622' },\n    { name: 'serviceSubscriptions', gid: '1913334534' }\n  ];\n  return { sheets, timestamp: ts, spreadsheetId: '1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0', partnerPhone: '919876543210' };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "LOOP",
+            "displayName": "Loop Through Each Sheet",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "items": "{{step_2['sheets']}}"
+            },
+            "firstLoopAction": {
+              "name": "step_3a",
+              "type": "PIECE",
+              "displayName": "Export Sheet as CSV",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "{{step_2['spreadsheetId']}}",
+                  "sheetId": "{{step_3[loopItem]['gid']}}",
+                  "format": "csv"
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "export_sheet",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "format": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_3b",
+                "type": "PIECE",
+                "displayName": "Upload CSV to Google Drive",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "folder": "Backup",
+                    "file_name": "{{step_3[loopItem]['name']}}_{{step_2['timestamp']}}.csv",
+                    "file_content": "{{step_3a['data']}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-drive",
+                  "actionName": "upload_gdrive_file",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "folder": { "type": "MANUAL" },
+                    "file_name": { "type": "MANUAL" },
+                    "file_content": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": true },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": null
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Generate Backup Summary",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "timestamp": "{{step_2['timestamp']}}",
+                  "loopResults": "{{step_3}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const results = inputs.loopResults || [];\n  const ts = inputs.timestamp || '';\n  let success = 0, failed = 0;\n  for (const r of results) {\n    if (r.data || r.success) success++; else failed++;\n  }\n  const msg = '\\u{1F4C1} *WEEKLY BACKUP COMPLETE*\\nTimestamp: ' + ts + '\\nSheets Backed Up: ' + success + '/' + (success + failed) + '\\n\\u2014 CA Practice OS';\n  return { success, failed, message: msg };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp Backup Summary",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "{{step_2['partnerPhone']}}",
+                    "text": "{{step_4['message']}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": { "type": "MANUAL" },
+                    "text": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

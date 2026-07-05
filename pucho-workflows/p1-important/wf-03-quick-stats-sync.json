@@ -1,0 +1,160 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-03 Quick Stats Refresh",
+  "description": "Runs every 30 minutes. Reads compliance, notices, and documents sheets, counts by status, and stores dashboard stats for fast UI access.",
+  "tags": ["dashboard", "stats", "quick", "sync"],
+  "template": {
+    "displayName": "WF-03 Quick Stats Refresh",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every 30 Minutes",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_x_minutes",
+        "input": {
+          "minutes": 30
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Compliance Items",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "397389916",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Notices",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "664138993",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": true }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Read Documents",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "1432980608",
+                "limit": 500
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "limit": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Compute Quick Stats",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "complianceRows": "{{step_1['data']}}",
+                  "noticeRows": "{{step_2['data']}}",
+                  "documentRows": "{{step_3['data']}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const c = inputs.complianceRows || [];\n  const n = inputs.noticeRows || [];\n  const d = inputs.documentRows || [];\n  const countByStatus = (rows, field) => {\n    const map = {};\n    for (const r of rows) { const s = (r[field] || 'unknown').toLowerCase(); map[s] = (map[s] || 0) + 1; }\n    return map;\n  };\n  return {\n    timestamp: new Date().toISOString(),\n    compliance: { total: c.length, byStatus: countByStatus(c, 'status') },\n    notices: { total: n.length, byStatus: countByStatus(n, 'status') },\n    documents: { total: d.length, byStatus: countByStatus(d, 'status') }\n  };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Store Dashboard Stats",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "key": "dashboardStats",
+                    "value": "{{step_4}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-store",
+                  "actionName": "put",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "key": { "type": "MANUAL" },
+                    "value": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": true },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

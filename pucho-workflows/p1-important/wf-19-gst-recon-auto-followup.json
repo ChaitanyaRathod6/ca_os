@@ -1,0 +1,204 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-19 Auto-Follow Up on Recon Mismatches",
+  "description": "Runs every 3 days. Reads gstReconDetails for mismatched items where no action has been taken, uses LLM to draft vendor follow-up messages, sends WhatsApp, and updates action_taken status.",
+  "tags": ["gst", "reconciliation", "follow-up", "whatsapp", "auto"],
+  "template": {
+    "displayName": "WF-19 Auto-Follow Up on Recon Mismatches",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every 3 Days at 11 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_x_days",
+        "input": {
+          "days": 3,
+          "hour_of_the_day": 11,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read gstReconDetails for Pending Mismatches",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "gstReconDetails",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Clients for Vendor Contacts",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "501268765",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Identify Unfollowed Mismatches",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "reconRows": "{{step_1['data']}}",
+                "clientRows": "{{step_2['data']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const recon = inputs.reconRows || [];\n  const clients = inputs.clientRows || [];\n\n  const clientPhoneMap = {};\n  for (const c of clients) { clientPhoneMap[(c.name || '').toUpperCase()] = c.ownerPhone || c.phone || ''; }\n\n  const unfollowed = [];\n  for (const r of recon) {\n    const action = (r.action_taken || '').trim();\n    if (action) continue;\n    const status = r.match_status || '';\n    if (status === 'matched' || status === 'completed') continue;\n\n    let resultData = {};\n    try { resultData = typeof r.result_data === 'string' ? JSON.parse(r.result_data) : (r.result_data || {}); } catch (e) {}\n    const results = resultData.results || [];\n\n    for (const item of results) {\n      if (item.match_status === 'matched') continue;\n      const vendor = item.vendor_name || '';\n      const phone = clientPhoneMap[vendor.toUpperCase()] || '';\n      unfollowed.push({ vendor, phone, match_type: item.match_type, run_id: r.run_id });\n    }\n  }\n\n  const unique = unfollowed.filter((v, i, a) => a.findIndex(t => t.vendor === v.vendor) === i);\n  const first = unique[0] || null;\n  return { unfollowedCount: unique.length, unfollowed: unique, first, hasItems: unique.length > 0 };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "LLM Draft Vendor Follow-Up Message",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "model": "gpt-4o",
+                  "query": "You are a CA firm assistant. Draft a polite WhatsApp message (2-3 lines) to a vendor about a GST reconciliation mismatch.\n\nVendor: {{step_3['first']['vendor']}}\nMismatch Type: {{step_3['first']['match_type']}}\n\nPolitely request the vendor to verify and reconcile the mismatch. Keep it professional and courteous. Write ONLY the message.",
+                  "temperature": 0.7,
+                  "maxTokens": "400"
+                },
+                "pieceName": "@puchoaistudio/tool-llm-ai",
+                "actionName": "askLlm",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "model": { "type": "MANUAL" },
+                  "query": { "type": "MANUAL" },
+                  "temperature": { "type": "MANUAL" },
+                  "maxTokens": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp to Vendor",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "{{step_3['first']['phone']}}",
+                    "text": "{{step_4['data']['response']}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": { "type": "MANUAL" },
+                    "text": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Update gstReconDetails action_taken",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                      "sheetId": "gstReconDetails",
+                      "values": {
+                        "run_id": "{{step_3['first']['run_id']}}",
+                        "vendor": "{{step_3['first']['vendor']}}",
+                        "action_taken": "followed_up",
+                        "action_date": ""
+                      }
+                    },
+                    "pieceName": "@puchoaistudio/tool-google-sheets",
+                    "actionName": "insert_row",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "spreadsheetId": { "type": "MANUAL" },
+                      "sheetId": { "type": "MANUAL" },
+                      "values": {
+                        "type": "MANUAL",
+                        "schema": {
+                          "run_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Run ID", "defaultValue": "" },
+                          "vendor": { "type": "SHORT_TEXT", "required": false, "displayName": "Vendor", "defaultValue": "" },
+                          "action_taken": { "type": "SHORT_TEXT", "required": false, "displayName": "Action Taken", "defaultValue": "" },
+                          "action_date": { "type": "SHORT_TEXT", "required": false, "displayName": "Action Date", "defaultValue": "" }
+                        }
+                      }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": true },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

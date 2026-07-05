@@ -1,0 +1,51 @@
+id,client,clientId,vendor,amount,taxAmount,date,status,invoiceNo,vendorGstin,category
+1,Rekha Pandey LLP,15,Reliance Digital,468499,84330,2026-05-07,extracted,INV-9615-10,29TTEMR2703Q1ZN,Capital
+2,Sanjay Reddy & Sons,27,Reliance Digital,404444,72800,2026-06-03,approved,INV-3759-01,28YKFFV3307P1ZT,Capital
+3,Rekha Malhotra Trading Co,29,Google India,394493,71009,2026-05-18,extracted,INV-9006-09,09DNQRX9107V1ZD,Expense
+4,Sanjay Reddy & Sons,27,AWS India,373442,67220,2026-05-05,extracted,INV-4832-02,02BKCTX8776W1ZK,Services
+5,Shweta Bhatia Industries,49,Asian Paints,192127,34583,2026-05-11,extracted,INV-7700-12,11SMQND5747S1ZE,Expense
+6,Rekha Pandey LLP,15,Bombay Dyeing,406966,73254,2026-04-19,extracted,INV-8646-01,33WKTZD1438A1ZF,Capital
+7,Amit Banerjee Solutions,44,HUL,194423,34996,2026-05-08,extracted,INV-7892-12,09NQNBD6792F1ZF,Capital
+8,Manohar Sharma Agencies,6,Samsung India,86705,15607,2026-04-04,extracted,INV-4886-07,34QAPGG2731W1ZY,Expense
+9,Karan Nair LLP,23,Oracle India,138469,24924,2026-04-25,approved,INV-1905-04,37LADVQ4228C1ZC,Expense
+10,Shweta Bhatia Industries,49,Blue Star,317507,57151,2026-05-20,extracted,INV-1254-03,33ZDXQS3717F1ZU,Services
+11,Ritu Bhatia LLP,3,Lenovo India,427478,76946,2026-04-08,rejected,INV-4220-02,05SWAFY1551U1ZV,Capital
+12,Mahesh Nair Solutions,18,HUL,150789,27142,2026-06-02,approved,INV-4961-05,10REATP7881X1ZC,Expense
+13,Madhu Shetty Traders,9,Dell India,312651,56277,2026-04-15,approved,INV-9811-07,13AZDAY2786T1ZV,Expense
+14,Shweta Bhatia Industries,49,Samsung India,51389,9250,2026-04-26,extracted,INV-6442-08,36LVLXY6982Z1ZS,Services
+15,Rekha Pandey LLP,15,SAP India,16473,2965,2026-05-23,extracted,INV-2162-03,26VAMRE2258E1ZF,Services
+16,Swati Mishra Corp,14,Blue Star,353545,63638,2026-04-12,extracted,INV-5116-09,24PWEYR5034E1ZT,Goods
+17,Sandeep Thakur Solutions,13,TCS,221744,39914,2026-06-15,approved,INV-7562-08,24YUSBW5928L1ZC,Capital
+18,Preeti Naidu Industries,20,Crompton,321275,57830,2026-04-10,approved,INV-5249-01,16PFDRZ5211E1ZY,Services
+19,Preeti Naidu Industries,20,Samsung India,370376,66668,2026-05-05,rejected,INV-5624-11,20FAWTL1833Y1ZK,Services
+20,Sandeep Thakur Solutions,13,Bombay Dyeing,416493,74969,2026-06-10,extracted,INV-4525-11,31RCHAA9949N1ZN,Services
+21,Amit Banerjee Solutions,44,Blue Star,426644,76796,2026-05-28,extracted,INV-8504-12,15KUANA5004L1ZA,Services
+22,Ritu Nair Consultants,33,Oracle India,284004,51121,2026-05-02,extracted,INV-2903-06,24DQHAN4257E1ZP,Expense
+23,Dinesh Iyer Industries,32,Godrej Interio,96982,17457,2026-05-07,approved,INV-5960-08,18ZCBFN9519V1ZA,Goods
+24,Sandeep Reddy & Co.,36,HUL,359001,64620,2026-04-11,extracted,INV-7830-06,29HPBWR7830T1ZU,Goods
+25,Sandeep Reddy & Co.,36,Tata Steel,211739,38113,2026-04-21,approved,INV-2175-11,29RGUTN4193C1ZA,Services
+26,Sandeep Reddy & Co.,36,Bajaj Electricals,464075,83534,2026-04-08,approved,INV-4941-02,26UTXTY1750N1ZX,Capital
+27,Swati Mishra Corp,14,Samsung India,438703,78967,2026-04-26,extracted,INV-4384-01,38NVTWG6797G1ZN,Capital
+28,Manohar Sharma Agencies,6,Dell India,145777,26240,2026-06-19,approved,INV-3274-01,09MLLKQ3324S1ZG,Services
+29,Dinesh Nair Pvt Ltd,46,Microsoft India,248033,44646,2026-05-27,extracted,INV-1257-09,17VSVQK1516H1ZE,Services
+30,Rekha Pandey LLP,15,TCS,12331,2220,2026-05-15,rejected,INV-9647-12,06FFWGF9235M1ZX,Expense
+31,Ritu Bhatia LLP,3,HUL,483084,86955,2026-05-30,approved,INV-7758-04,19HQMCY9118Q1ZW,Capital
+32,Vikram Pandey Services,19,Lenovo India,187522,33754,2026-04-29,extracted,INV-4215-06,28QZZQB7092K1ZM,Services
+33,Anil Patel Exporters,4,Google India,386977,69656,2026-05-14,extracted,INV-4516-03,16THYFK4589N1ZM,Expense
+34,Megha Yadav & Co.,35,Infosys BPM,405615,73011,2026-05-25,approved,INV-6686-02,36UHSXW8263H1ZA,Services
+35,Mahesh Iyer & Sons,48,Tata Steel,297964,53634,2026-04-29,approved,INV-5275-11,04GMSNQ2272E1ZC,Goods
+36,Mahesh Nair Solutions,18,Oracle India,383554,69040,2026-05-31,extracted,INV-7044-07,05VXZGQ4831L1ZG,Services
+37,Mahesh Nair Solutions,18,Bombay Dyeing,430211,77438,2026-05-19,extracted,INV-1627-08,29RLBGX6912G1ZV,Services
+38,Vivek Iyer Trading Co,12,Voltas,499108,89839,2026-06-04,extracted,INV-1552-05,23FFAHL4582A1ZL,Expense
+39,Nidhi Naidu & Sons,28,Bombay Dyeing,292424,52636,2026-05-09,extracted,INV-9893-01,14DYYDG5257L1ZU,Expense
+40,Sudhir Mehta & Sons,37,Voltas,449616,80931,2026-04-15,approved,INV-7615-09,23RWDGW4141T1ZF,Expense
+41,Nidhi Jain LLP,30,Bombay Dyeing,495547,89198,2026-04-05,rejected,INV-3597-04,20KNMZA6160M1ZN,Expense
+42,Vivek Iyer Trading Co,12,Bajaj Electricals,68782,12381,2026-05-30,extracted,INV-3498-06,07FWULD5146U1ZS,Goods
+43,Madhu Sen Solutions,21,TCS,212255,38206,2026-04-29,approved,INV-4386-12,22CEBRC2254N1ZD,Capital
+44,Nidhi Jain LLP,30,Samsung India,79477,14306,2026-05-17,extracted,INV-8281-12,30KGNAA9104E1ZN,Services
+45,Sanjay Pillai Consultants,43,Bajaj Electricals,351957,63352,2026-05-31,extracted,INV-7346-12,09NLUQR1792R1ZT,Expense
+46,Bhavna Thakur Distributors,38,Bajaj Electricals,337418,60735,2026-06-19,approved,INV-7450-12,04DLTMV7097S1ZB,Expense
+47,Karan Nair LLP,23,Microsoft India,253095,45557,2026-05-18,extracted,INV-8822-07,20MPEDC3859B1ZC,Capital
+48,Rohit Malhotra & Sons,1,Havells,341754,61516,2026-06-15,extracted,INV-6570-01,18NSMYB2222U1ZS,Expense
+49,Swati Mishra Corp,14,Samsung India,297710,53588,2026-05-04,extracted,INV-7743-04,29FXCRW7716Y1ZF,Expense
+50,Mahesh Nair Solutions,18,Asian Paints,368941,66409,2026-05-09,rejected,INV-4195-03,02HTHML6345Y1ZC,Capital

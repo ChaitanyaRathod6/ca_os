@@ -1,0 +1,163 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-42 Firm Settings Sync",
+  "description": "Receives firm settings via webhook. Updates the firmSettings sheet (1952093758) via update_row. Validates required fields: firmName, partnerPhone, partnerEmail. Returns confirmation response.",
+  "tags": ["firm", "settings", "sync", "webhook"],
+  "template": {
+    "displayName": "WF-42 Firm Settings Sync",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Firm Settings Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "CODE",
+        "displayName": "Validate Firm Settings Fields",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "body": "{{trigger['body']}}"
+          },
+          "sourceCode": {
+            "code": "export const code = async (inputs) => {\n  const b = inputs.body || {};\n  const errors = [];\n  if (!b.firmName || b.firmName.trim() === '') errors.push('firmName is required');\n  if (!b.partnerPhone || b.partnerPhone.trim() === '') errors.push('partnerPhone is required');\n  if (!b.partnerEmail || b.partnerEmail.trim() === '') errors.push('partnerEmail is required');\n  if (errors.length > 0) return { valid: false, errors };\n  return { valid: true, firmName: b.firmName, partnerPhone: b.partnerPhone, partnerEmail: b.partnerEmail, address: b.address || '', gstin: b.gstin || '', firmPAN: b.firmPAN || '', bankName: b.bankName || '', bankAccount: b.bankAccount || '', bankIFSC: b.bankIFSC || '' };\n};",
+            "packageJson": "{}"
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Firm Settings Row",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "1952093758",
+              "limit": 1
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Update Firm Settings in Sheet",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "1952093758",
+                "columnName": "firmName",
+                "searchValue": "{{step_2['data'][0]['firmName']}}",
+                "values": {
+                  "firmName": "{{step_1['firmName']}}",
+                  "partnerPhone": "{{step_1['partnerPhone']}}",
+                  "partnerEmail": "{{step_1['partnerEmail']}}",
+                  "address": "{{step_1['address']}}",
+                  "gstin": "{{step_1['gstin']}}",
+                  "firmPAN": "{{step_1['firmPAN']}}",
+                  "bankName": "{{step_1['bankName']}}",
+                  "bankAccount": "{{step_1['bankAccount']}}",
+                  "bankIFSC": "{{step_1['bankIFSC']}}"
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "update_row",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "columnName": { "type": "MANUAL" },
+                "searchValue": { "type": "MANUAL" },
+                "values": {
+                  "type": "MANUAL",
+                  "schema": {
+                    "firmName": { "type": "SHORT_TEXT", "required": false, "displayName": "Firm Name", "defaultValue": "" },
+                    "partnerPhone": { "type": "SHORT_TEXT", "required": false, "displayName": "Partner Phone", "defaultValue": "" },
+                    "partnerEmail": { "type": "SHORT_TEXT", "required": false, "displayName": "Partner Email", "defaultValue": "" },
+                    "address": { "type": "SHORT_TEXT", "required": false, "displayName": "Address", "defaultValue": "" },
+                    "gstin": { "type": "SHORT_TEXT", "required": false, "displayName": "GSTIN", "defaultValue": "" },
+                    "firmPAN": { "type": "SHORT_TEXT", "required": false, "displayName": "Firm PAN", "defaultValue": "" },
+                    "bankName": { "type": "SHORT_TEXT", "required": false, "displayName": "Bank Name", "defaultValue": "" },
+                    "bankAccount": { "type": "SHORT_TEXT", "required": false, "displayName": "Bank Account", "defaultValue": "" },
+                    "bankIFSC": { "type": "SHORT_TEXT", "required": false, "displayName": "Bank IFSC", "defaultValue": "" }
+                  }
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Return Success Response",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "fields": {
+                    "success": true,
+                    "message": "Firm settings updated successfully",
+                    "firmName": "{{step_1['firmName']}}"
+                  },
+                  "respond": "stop"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

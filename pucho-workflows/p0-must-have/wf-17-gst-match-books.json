@@ -1,0 +1,182 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-17 Match GSTR-2B with Books",
+  "description": "Triggered via webhook with a run_id. Reads GSTR-2B portal data and firm books data, matches vendor-wise by GSTIN/invoice, flags mismatches, and updates the gstReconDetails sheet with match_status.",
+  "tags": ["gst", "reconciliation", "matching", "webhook"],
+  "template": {
+    "displayName": "WF-17 Match GSTR-2B with Books",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Match Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read gstReconDetails by run_id",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": 436570491,
+            "columnName": "run_id",
+            "searchValue": "{{trigger['body']['run_id']}}",
+            "limit": 10
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Firm Billing for Books Data",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "110651398",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Match GSTR-2B with Books Vendor-Wise",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "reconRows": "{{step_1['data']}}",
+                "booksRows": "{{step_2['data']}}",
+                "runId": "{{trigger['body']['run_id']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const recon = inputs.reconRows || [];\n  const books = inputs.booksRows || [];\n  const runId = inputs.runId || '';\n\n  const results = [];\n  let matched = 0, mismatched = 0;\n\n  for (const row of recon) {\n    const rGstin = (row.vendor_gstin || '').toUpperCase();\n    const rInv = (row.invoice_no || '').replace(/\\s/g,'');\n\n    const bookMatch = books.find(b => {\n      const bGstin = (b.vendor_gstin || b.gstin || '').toUpperCase();\n      const bInv = (b.invoice_number || b.invoice_no || '').replace(/\\s/g,'');\n      return bGstin === rGstin && bInv === rInv;\n    });\n\n    if (bookMatch) {\n      const rVal = Number(row.taxable_value || 0);\n      const rTax = Number(row.tax_amount || 0);\n      const bVal = Number(bookMatch.taxable_value || bookMatch.amount || 0);\n      const bTax = Number(bookMatch.total_tax || bookMatch.tax || 0);\n      const valDiff = Math.abs(rVal - bVal);\n      const taxDiff = Math.abs(rTax - bTax);\n\n      if (valDiff < 1 && taxDiff < 1) {\n        matched++;\n        results.push({ ...row, match_status: 'matched', match_type: 'exact', difference: 0 });\n      } else {\n        const mType = [];\n        if (valDiff >= 1) mType.push('value_mismatch');\n        if (taxDiff >= 1) mType.push('tax_mismatch');\n        mismatched++;\n        results.push({ ...row, match_status: 'mismatched', match_type: mType.join(','), portal_value: rVal, portal_tax: rTax, books_value: bVal, books_tax: bTax, difference: rVal - bVal });\n      }\n    } else {\n      mismatched++;\n      results.push({ ...row, match_status: 'missing_in_books', match_type: 'missing_in_books', difference: Number(row.taxable_value || 0) });\n    }\n  }\n\n  return { run_id: runId, results, total: recon.length, matched, mismatched, result_data_json: JSON.stringify({ matched, mismatched, total: recon.length, results }) };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Update gstReconDetails with Match Results",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": 436570491,
+                  "values": {
+                    "run_id": "{{step_3['run_id']}}",
+                    "match_summary": "Matched:{{step_3['matched']}},Mismatched:{{step_3['mismatched']}}",
+                    "match_status": "completed",
+                    "result_data": "{{step_3['result_data_json']}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "run_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Run ID", "defaultValue": "" },
+                      "match_summary": { "type": "SHORT_TEXT", "required": false, "displayName": "Match Summary", "defaultValue": "" },
+                      "match_status": { "type": "SHORT_TEXT", "required": false, "displayName": "Match Status", "defaultValue": "" },
+                      "result_data": { "type": "LONG_TEXT", "required": false, "displayName": "Result Data", "defaultValue": "" }
+                    }
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Return Match Summary",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "run_id": "{{step_3['run_id']}}",
+                      "total": "{{step_3['total']}}",
+                      "matched": "{{step_3['matched']}}",
+                      "mismatched": "{{step_3['mismatched']}}"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

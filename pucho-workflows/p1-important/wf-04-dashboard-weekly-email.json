@@ -1,0 +1,223 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-04 Weekly Dashboard Email",
+  "description": "Runs every Monday at 8 AM IST. Reads firm billing, compliance, notices, and documents, aggregates data, uses LLM to generate an executive summary email, and sends it to the partner via Gmail.",
+  "tags": ["dashboard", "weekly", "email", "summary", "gmail"],
+  "template": {
+    "displayName": "WF-04 Weekly Dashboard Email",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Monday at 8 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_week",
+        "input": {
+          "day_of_the_week": 1,
+          "hour_of_the_day": 8,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Firm Billing",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "110651398",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Compliance Items",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "397389916",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Read Notices",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "664138993",
+                "limit": 500
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "limit": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Read Firm Settings",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "1952093758",
+                  "limit": 10
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "get_all_rows",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "limit": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "CODE",
+                "displayName": "Aggregate Weekly Data",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "billingRows": "{{step_1['data']}}",
+                    "complianceRows": "{{step_2['data']}}",
+                    "noticeRows": "{{step_3['data']}}",
+                    "firmSettings": "{{step_4['data']}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const billing = inputs.billingRows || [];\n  const compliance = inputs.complianceRows || [];\n  const notices = inputs.noticeRows || [];\n  const settings = (inputs.firmSettings && inputs.firmSettings[0]) || {};\n\n  let invoiced = 0, collected = 0, outstanding = 0;\n  for (const b of billing) { invoiced += Number(b.totalInvoice || b.amount || 0); collected += Number(b.totalCollected || b.collected || 0); outstanding += invoiced - collected; }\n\n  const pending = compliance.filter(r => { const s = (r.status || '').toLowerCase(); return s !== 'filed' && s !== 'completed'; }).length;\n  const filed = compliance.length - pending;\n  const openNotices = notices.filter(r => { const s = (r.status || '').toLowerCase(); return s === 'new' || s === 'open' || s === 'pending'; }).length;\n  const collectionRate = invoiced > 0 ? Math.round((collected / invoiced) * 100) : 0;\n\n  return {\n    partnerEmail: settings.email || settings.ownerEmail || 'partner@cafirm.com',\n    firmName: settings.firmName || 'CA Practice',\n    invoiced, collected, outstanding, collectionRate,\n    complianceTotal: compliance.length, filed, pending,\n    noticesTotal: notices.length, openNotices\n  };\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "LLM Generate Executive Summary Email",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "model": "gpt-4o",
+                      "query": "You are an executive assistant for an Indian CA firm. Write a professional weekly summary email for the CA partner using the data below.\n\nFirm: {{step_5['firmName']}}\n\nBilling:\n- Total Invoiced: Rs {{step_5['invoiced']}}\n- Total Collected: Rs {{step_5['collected']}}\n- Total Outstanding: Rs {{step_5['outstanding']}}\n- Collection Rate: {{step_5['collectionRate']}}%\n\nCompliance:\n- Total: {{step_5['complianceTotal']}}\n- Filed: {{step_5['filed']}}\n- Pending: {{step_5['pending']}}\n\nNotices:\n- Total: {{step_5['noticesTotal']}}\n- Open: {{step_5['openNotices']}}\n\nWrite a concise email (Subject + 4-5 line body) with key highlights and any red flags. Use professional tone.",
+                      "temperature": 0.5,
+                      "maxTokens": "800"
+                    },
+                    "pieceName": "@puchoaistudio/tool-llm-ai",
+                    "actionName": "askLlm",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "model": { "type": "MANUAL" },
+                      "query": { "type": "MANUAL" },
+                      "temperature": { "type": "MANUAL" },
+                      "maxTokens": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": true }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Send Weekly Summary via Gmail",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "to": "{{step_5['partnerEmail']}}",
+                        "subject": "Weekly Dashboard Summary - {{step_5['firmName']}}",
+                        "body": "{{step_6['data']['response']}}"
+                      },
+                      "pieceName": "gmail",
+                      "actionName": "send_email",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "to": { "type": "MANUAL" },
+                        "subject": { "type": "MANUAL" },
+                        "body": { "type": "MANUAL" }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": true },
+                        "continueOnFailure": { "value": true }
+                      }
+                    },
+                    "nextAction": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

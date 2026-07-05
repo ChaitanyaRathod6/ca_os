@@ -1,0 +1,231 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-07 Service Expiry Alert",
+  "description": "Runs every day at 8 AM IST. Reads serviceSubscriptions to find subscriptions expiring within 30 days. For each, looks up client phone from clients sheet and sends WhatsApp renewal reminder. Updates the last notification date on the subscription.",
+  "tags": [
+    "service",
+    "expiry",
+    "alert",
+    "renewal",
+    "schedule"
+  ],
+  "template": {
+    "displayName": "WF-07 Service Expiry Alert",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Day at 8 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_day",
+        "input": {
+          "hour_of_the_day": 8,
+          "timezone": "Asia/Kolkata",
+          "run_on_weekends": false
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Service Subscriptions",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "1913334534",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": {
+              "type": "MANUAL"
+            },
+            "sheetId": {
+              "type": "MANUAL"
+            },
+            "limit": {
+              "type": "MANUAL"
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": true
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Clients",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "501268765",
+              "limit": 1000
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": {
+                "type": "MANUAL"
+              },
+              "sheetId": {
+                "type": "MANUAL"
+              },
+              "limit": {
+                "type": "MANUAL"
+              }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": true
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Find Expiring Subscriptions",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "subscriptions": "{{step_1['data']}}",
+                "clients": "{{step_2['data']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const subs = inputs.subscriptions || [];\n  const clients = inputs.clients || [];\n  const clientMap = {};\n  for (const c of clients) clientMap[c.id || c.clientId] = c;\n  const today = new Date();\n  const expiring = [];\n  for (const sub of subs) {\n    if (sub.status === 'cancelled' || sub.status === 'expired') continue;\n    const endDate = new Date(sub.end_date || sub.endDate);\n    if (isNaN(endDate.getTime())) continue;\n    const diffDays = Math.ceil((endDate - today) / (1000 * 60 * 60 * 24));\n    if (diffDays <= 30 && diffDays >= 0) {\n      const cl = clientMap[sub.client_id || sub.clientId] || {};\n      expiring.push({\n        subscription_id: sub.id || sub.subscription_id || \"\",\n        client_name: cl.name || cl.clientName || \"Client\",\n        client_phone: cl.phone || cl.ownerPhone || \"\",\n        service: sub.service_name || sub.serviceName || \"\",\n        end_date: sub.end_date || sub.endDate || \"\",\n        days_left: diffDays\n      });\n    }\n  }\n  return { expiring, count: expiring.length };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": false
+                },
+                "continueOnFailure": {
+                  "value": false
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "LOOP",
+              "displayName": "Loop Through Expiring Subscriptions",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "items": "{{step_3['expiring']}}"
+              },
+              "firstLoopAction": {
+                "name": "step_4a",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp Renewal Reminder",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "{{step_4[loopItem]['client_phone']}}",
+                    "text": "Hi {{step_4[loopItem]['client_name']}},\nYour *{{step_4[loopItem]['service']}}* subscription expires in *{{step_4[loopItem]['days_left']}}* days. Please renew to avoid service disruption.\n\n— CA Practice OS"
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": {
+                      "type": "MANUAL"
+                    },
+                    "text": {
+                      "type": "MANUAL"
+                    }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": {
+                      "value": true
+                    },
+                    "continueOnFailure": {
+                      "value": true
+                    }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_4b",
+                  "type": "PIECE",
+                  "displayName": "Update Last Notification Date",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                      "sheetId": "1913334534",
+                      "columnName": "id",
+                      "searchValue": "{{step_4[loopItem]['subscription_id']}}",
+                      "values": {
+                        "last_notification": "{{$now}}"
+                      }
+                    },
+                    "pieceName": "@puchoaistudio/tool-google-sheets",
+                    "actionName": "update_row",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "spreadsheetId": {
+                        "type": "MANUAL"
+                      },
+                      "sheetId": {
+                        "type": "MANUAL"
+                      },
+                      "columnName": {
+                        "type": "MANUAL"
+                      },
+                      "searchValue": {
+                        "type": "MANUAL"
+                      },
+                      "values": {
+                        "type": "MANUAL",
+                        "schema": {}
+                      }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": {
+                        "value": true
+                      },
+                      "continueOnFailure": {
+                        "value": false
+                      }
+                    }
+                  },
+                  "nextAction": null
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

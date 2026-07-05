@@ -1,0 +1,197 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-20 Document Request & WhatsApp Notification",
+  "description": "Triggered when CA staff creates a new document request. Inserts the request into the documents sheet, looks up the client, uses LLM to draft a WhatsApp message, and sends it to the client with document name, period, and deadline.",
+  "tags": ["documents", "whatsapp", "client", "request", "llm"],
+  "template": {
+    "displayName": "WF-20 Document Request & WhatsApp Notification",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Document Request Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Insert Document Request into Sheet",
+        "valid": true,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": 1432980608,
+            "includeTeamDrives": false,
+            "as_string": false,
+            "first_row_headers": true,
+            "values": {
+              "A": "{{trigger['body']['id']}}",
+              "B": "{{trigger['body']['client']}}",
+              "C": "{{trigger['body']['client_id']}}",
+              "D": "{{trigger['body']['doc_type']}}",
+              "E": "Requested",
+              "F": "{{trigger['body']['requestedDate']}}",
+              "G": "{{trigger['body']['requestedDate']}}",
+              "H": "{{trigger['body']['period']}}",
+              "I": "{{trigger['body']['notes']}}"
+            }
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "insert_row",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "values": {
+              "type": "MANUAL",
+              "schema": {
+                "A": { "displayName": "id", "defaultValue": "" },
+                "B": { "displayName": "client", "defaultValue": "" },
+                "C": { "displayName": "clientId", "defaultValue": "" },
+                "D": { "displayName": "docType", "defaultValue": "" },
+                "E": { "displayName": "status", "defaultValue": "Requested" },
+                "F": { "displayName": "requestedDate", "defaultValue": "" },
+                "G": { "displayName": "lastFollowUp", "defaultValue": "" },
+                "H": { "displayName": "period", "defaultValue": "" },
+                "I": { "displayName": "notes", "defaultValue": "" }
+              }
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Lookup Client Phone & Name",
+          "valid": true,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "501268765",
+              "columnName": "name",
+              "searchValue": "{{trigger['body']['client']}}",
+              "limit": 1
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "find_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "columnName": { "type": "MANUAL" },
+              "searchValue": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Extract Client Details",
+            "valid": true,
+            "settings": {
+              "input": { "clientRows": "{{step_2['data']}}", "requestBody": "{{trigger['body']}}" },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const rows = inputs.clientRows || [];\n  const body = inputs.requestBody || {};\n  const client = rows[0] || {};\n  const clientName = client.name || body.client || 'Valued Client';\n  const clientPhone = client.ownerPhone || client.phone || '';\n  const docType = body.doc_type || body.docType || 'documents';\n  const period = body.period || 'current period';\n  const deadline = '3 days';\n  return { clientName, clientPhone, docType, period, deadline };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "AI Draft WhatsApp Message",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "model": "gpt-4o",
+                  "query": "You are a CA firm assistant sending a document request to a client. Draft a warm, professional WhatsApp message in 3-4 lines requesting the following document. Use the client's first name. Friendly tone with a soft deadline.\n\nClient: {{step_3['clientName']}}\nDocument: {{step_3['docType']}}\nPeriod: {{step_3['period']}}\nDeadline: {{step_3['deadline']}}\n\nWrite ONLY the message. No signatures, no markdown.",
+                  "temperature": 0.7,
+                  "maxTokens": "500"
+                },
+                "pieceName": "@puchoaistudio/tool-llm-ai",
+                "actionName": "askLlm",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "model": { "type": "MANUAL" },
+                  "query": { "type": "MANUAL" },
+                  "temperature": { "type": "MANUAL" },
+                  "maxTokens": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp to Client",
+                "valid": true,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "{{step_3['clientPhone']}}",
+                    "text": "{{step_4['data']['response']}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": { "type": "MANUAL" },
+                    "text": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": true } }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Return Success Response",
+                  "valid": true,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "responseType": "json",
+                        "fields": {
+                          "success": true,
+                          "message": "Document request created and WhatsApp sent",
+                          "documentId": "{{trigger['body']['id']}}",
+                          "client": "{{step_3['clientName']}}",
+                          "status": "Requested",
+                          "lastFollowUp": ""
+                        },
+                      "respond": "stop"
+                    },
+                    "pieceName": "@puchoaistudio/tool-webhook",
+                    "actionName": "return_response",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "responseType": { "type": "MANUAL" },
+                      "fields": { "type": "MANUAL", "schema": {} },
+                      "respond": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

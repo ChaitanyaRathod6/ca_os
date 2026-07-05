@@ -1,0 +1,146 @@
+{
+  "_mapping": {
+    "headerRow": 1,
+    "dataStartsRow": 2,
+    "columns": {
+      "A": "id", "B": "name", "C": "gstin", "D": "pan",
+      "E": "nextDeadline", "F": "openNotices", "G": "services",
+      "H": "tallyStatus", "I": "ownerPhone", "J": "email",
+      "K": "address", "L": "turnover", "M": "createdAt",
+      "N": "updatedAt", "O": "assignedTo"
+    },
+    "clients": {
+      "1": { "row": 2, "name": "Ramesh Trading Co" },
+      "2": { "row": 3, "name": "Sharma Enterprises" },
+      "3": { "row": 4, "name": "Venkatesh & Sons" },
+      "4": { "row": 5, "name": "Global Tech Solutions" },
+      "5": { "row": 6, "name": "Agarwal Sweets" },
+      "6": { "row": 7, "name": "BlueSky Logistics" },
+      "7": { "row": 8, "name": "Mehta Jewelers" },
+      "8": { "row": 9, "name": "Future Innovators LLP" },
+      "9": { "row": 10, "name": "Singh Transport" },
+      "10": { "row": 11, "name": "Patel & Co. Hardware" },
+      "11": { "row": 12, "name": "Kolkata Tea Traders" },
+      "12": { "row": 13, "name": "Natarajan Textiles" },
+      "13": { "row": 14, "name": "Delhi Automotives" },
+      "14": { "row": 15, "name": "Reddy Builders" },
+      "15": { "row": 16, "name": "Goa Holiday Resorts" },
+      "16": { "row": 17, "name": "Jaipur Crafts" },
+      "17": { "row": 18, "name": "Kerala Spices Export" },
+      "18": { "row": 19, "name": "Pune IT Services" },
+      "19": { "row": 20, "name": "Indore Foods Pvt Ltd" },
+      "20": { "row": 21, "name": "Bhopal Medical Supply" }
+    }
+  },
+  "created": 0,
+  "updated": 0,
+  "name": "WF-53 Client Staff Assignment",
+  "description": "Triggered via Staff Assignments page or client drawer. Finds client row by id (column A), updates 'assignedTo' (column O), returns success.",
+  "tags": ["clients", "staff", "assignment", "webhook", "ui"],
+  "template": {
+    "displayName": "WF-53 Client Staff Assignment",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Staff Assignment Changed",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Find Client Row by ID",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['client_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Update assignedTo Column",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "501268765",
+              "row": "{{step_1['data'][0]['row']}}",
+              "values": {
+                "assignedTo": "{{trigger['body']['assigned_to']}}"
+              }
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "update_row",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "row": { "type": "MANUAL" },
+              "values": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Return Success",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "responseType": "json",
+                "fields": {
+                  "success": true,
+                  "client_id": "{{trigger['body']['client_id']}}",
+                  "client_name": "{{trigger['body']['client_name']}}",
+                  "assigned_to": "{{trigger['body']['assigned_to']}}"
+                },
+                "respond": "stop"
+              },
+              "pieceName": "@puchoaistudio/tool-webhook",
+              "actionName": "return_response",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "responseType": { "type": "MANUAL" },
+                "fields": { "type": "MANUAL", "schema": {} },
+                "respond": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": null
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-30 Invoice OCR & Data Extraction",
+  "description": "Receives an invoice PDF URL via webhook. Uses OCR (askImage/PDF) to extract raw invoice data, then parses it into structured JSON covering all 11 invoice columns (id, client, clientId, vendor, amount, taxAmount, date, status, invoiceNo, vendorGstin, category). Inserts into invoices sheet and returns extracted data.",
+  "tags": ["invoice", "ocr", "extraction", "llm", "webhook"],
+  "template": {
+    "displayName": "WF-30 Invoice OCR & Data Extraction",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Invoice PDF Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "CODE",
+        "displayName": "Generate Invoice ID",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": { "body": "{{trigger['body']}}" },
+          "sourceCode": {
+            "code": "export const code = async (inputs) => {\n  const body = inputs.body || {};\n  const invId = body.invoice_id || ('INV-' + Date.now());\n  return {\n    invoice_id: invId,\n    file_url: body.file_url || '',\n    uploaded_by: body.uploaded_by || '',\n    client_id: body.client_id || '',\n    category: body.category || ''\n  };\n};",
+            "packageJson": "{}"
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "OCR Extract from Invoice PDF",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "imageUrl": "{{step_1['file_url']}}",
+              "query": "Extract all invoice details from this document. Return the following: invoice_number, invoice_date, vendor_name, vendor_gstin, taxable_value, cgst, sgst, igst, total_amount, client_name, category (e.g., Purchase, Sales, Expense)."
+            },
+            "pieceName": "@puchoaistudio/tool-ocr-analytics",
+            "actionName": "askImage/PDF",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "imageUrl": { "type": "MANUAL" },
+              "query": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Parse OCR Result into Structured JSON",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": { "ocrResult": "{{step_2['data']['response']}}", "meta": "{{step_1}}" },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const raw =\n    inputs.ocrResult?.data?.response ||\n    inputs.ocrResult?.response ||\n    inputs.ocrResult ||\n    '';\n  const meta = inputs.meta || {};\n\n  const cleanText = (text) =>\n    text ? String(text).replace(/\\*\\*/g, '').replace(/,/g, '').trim() : '';\n\n  const getValue = (key) => {\n    const regex = new RegExp(key + '\\\\s*:\\\\s*(.+)', 'i');\n    const match = raw.match(regex);\n    return match ? cleanText(match[1]) : '';\n  };\n\n  const toNumber = (value) => {\n    const num = parseFloat(String(value).replace(/[^0-9.]/g, ''));\n    return isNaN(num) ? 0 : num;\n  };\n\n  const cgst = toNumber(getValue('cgst'));\n  const sgst = toNumber(getValue('sgst'));\n  const igst = toNumber(getValue('igst'));\n  const totalTax = cgst + sgst + igst;\n  const taxableValue = toNumber(getValue('taxable_value'));\n  const total = toNumber(getValue('total_amount'));\n\n  const invoiceId = meta.invoice_id || ('INV-' + Date.now());\n  const vendorName = getValue('vendor_name');\n  const clientName = getValue('client_name');\n  const category = getValue('category') || meta.category || '';\n  const invoiceDate = getValue('invoice_date');\n  const invoiceNo = getValue('invoice_number');\n  const vendorGstin = getValue('vendor_gstin');\n  const clientId = meta.client_id || '';\n\n  return {\n    // === Invoices sheet columns (GID 97546527) ===\n    id: invoiceId,\n    client: clientName,\n    clientId: clientId,\n    vendor: vendorName,\n    amount: total,\n    taxAmount: totalTax,\n    date: invoiceDate,\n    status: 'extracted',\n    invoiceNo: invoiceNo,\n    vendorGstin: vendorGstin,\n    category: category,\n    // === Internal computed fields (preserved for compatibility) ===\n    invoice_id: invoiceId,\n    invoice_no: invoiceNo,\n    invoice_date: invoiceDate,\n    vendor_name: vendorName,\n    client_name: clientName,\n    client_id: clientId,\n    vendor_gstin: vendorGstin,\n    taxable_value: taxableValue,\n    cgst: cgst,\n    sgst: sgst,\n    igst: igst,\n    total: total,\n    total_tax: totalTax\n  };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Insert Extracted Invoice into Sheet",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "97546527",
+                  "as_string": false,
+                  "first_row_headers": true,
+                  "values": {
+                    "id": "{{step_3['id']}}",
+                    "client": "{{step_3['client']}}",
+                    "clientId": "{{step_3['clientId']}}",
+                    "vendor": "{{step_3['vendor']}}",
+                    "amount": "{{step_3['amount']}}",
+                    "taxAmount": "{{step_3['taxAmount']}}",
+                    "date": "{{step_3['date']}}",
+                    "status": "{{step_3['status']}}",
+                    "invoiceNo": "{{step_3['invoiceNo']}}",
+                    "vendorGstin": "{{step_3['vendorGstin']}}",
+                    "category": "{{step_3['category']}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": { "type": "MANUAL", "schema": {} }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Return Extracted Data",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "responseType": "json",
+                    "body": {
+                      "success": true,
+                      "id": "{{step_3['id']}}",
+                      "client": "{{step_3['client']}}",
+                      "clientId": "{{step_3['clientId']}}",
+                      "vendor": "{{step_3['vendor']}}",
+                      "amount": "{{step_3['amount']}}",
+                      "taxAmount": "{{step_3['taxAmount']}}",
+                      "date": "{{step_3['date']}}",
+                      "status": "{{step_3['status']}}",
+                      "invoiceNo": "{{step_3['invoiceNo']}}",
+                      "vendorGstin": "{{step_3['vendorGstin']}}",
+                      "category": "{{step_3['category']}}",
+                      "invoice_id": "{{step_3['id']}}",
+                      "invoice_no": "{{step_3['invoiceNo']}}",
+                      "client_name": "{{step_3['client']}}",
+                      "total": "{{step_3['amount']}}"
+                    },
+                    "fields": {
+                      "success": true,
+                      "id": "{{step_3['id']}}",
+                      "client": "{{step_3['client']}}",
+                      "clientId": "{{step_3['clientId']}}",
+                      "vendor": "{{step_3['vendor']}}",
+                      "amount": "{{step_3['amount']}}",
+                      "taxAmount": "{{step_3['taxAmount']}}",
+                      "date": "{{step_3['date']}}",
+                      "status": "{{step_3['status']}}",
+                      "invoiceNo": "{{step_3['invoiceNo']}}",
+                      "vendorGstin": "{{step_3['vendorGstin']}}",
+                      "category": "{{step_3['category']}}",
+                      "invoice_id": "{{step_3['id']}}",
+                      "invoice_no": "{{step_3['invoiceNo']}}",
+                      "client_name": "{{step_3['client']}}",
+                      "total": "{{step_3['amount']}}"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

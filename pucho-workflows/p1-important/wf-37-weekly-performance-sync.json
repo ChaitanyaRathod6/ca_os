@@ -1,0 +1,276 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-37 Weekly Performance Metrics Sync",
+  "description": "Runs every Friday at 6 PM IST. Reads complianceItems for filing stats, notices for resolution stats, and documents for completion stats, plus staffPerformance sheet. Code node computes per-staff metrics: filed count, pending, overdue, notices responded. Updates the staffPerformance sheet. Sends a WhatsApp summary to the partner.",
+  "tags": ["performance", "weekly", "staff", "metrics", "sync"],
+  "template": {
+    "displayName": "WF-37 Weekly Performance Metrics Sync",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Friday at 6 PM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_week",
+        "input": {
+          "day_of_week": "Friday",
+          "hour": 18,
+          "minute": 0,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Compliance Items",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "397389916",
+            "limit": 2000
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Notices Data",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "664138993",
+              "limit": 2000
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Read Documents Data",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "1432980608",
+                "limit": 2000
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "get_all_rows",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "limit": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Read Staff Performance Sheet",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "staffPerformance",
+                  "limit": 100
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "get_all_rows",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "limit": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "CODE",
+                "displayName": "Compute Per-Staff Performance Metrics",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "compliance": "{{step_1['data']}}",
+                    "notices": "{{step_2['data']}}",
+                    "documents": "{{step_3['data']}}",
+                    "staff": "{{step_4['data']}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const compliance = inputs.compliance || [];\n  const notices = inputs.notices || [];\n  const documents = inputs.documents || [];\n  const staffList = inputs.staff || [];\n  const staffMap = {};\n  for (const s of staffList) {\n    const name = s.staffName || s.name || '';\n    if (name) staffMap[name] = { filed: 0, pending: 0, overdue: 0, noticesResponded: 0, noticesPending: 0, docsCompleted: 0, docsPending: 0, totalTasks: 0 };\n  }\n  for (const c of compliance) {\n    const assigned = c.assignedTo || c.staff || '';\n    if (assigned && staffMap[assigned]) {\n      staffMap[assigned].totalTasks++;\n      const s = (c.status || c.filingStatus || '').toLowerCase();\n      if (s === 'filed' || s === 'completed') staffMap[assigned].filed++;\n      else if (s === 'overdue') staffMap[assigned].overdue++;\n      else staffMap[assigned].pending++;\n    }\n  }\n  for (const n of notices) {\n    const assigned = n.assignedTo || n.staff || '';\n    if (assigned && staffMap[assigned]) {\n      staffMap[assigned].totalTasks++;\n      const s = (n.status || '').toLowerCase();\n      if (s === 'resolved' || s === 'closed') staffMap[assigned].noticesResponded++;\n      else staffMap[assigned].noticesPending++;\n    }\n  }\n  for (const d of documents) {\n    const assigned = d.assignedTo || d.staff || '';\n    if (assigned && staffMap[assigned]) {\n      staffMap[assigned].totalTasks++;\n      const s = (d.status || '').toLowerCase();\n      if (s === 'completed' || s === 'received') staffMap[assigned].docsCompleted++;\n      else staffMap[assigned].docsPending++;\n    }\n  }\n  const metrics = [];\n  for (const [name, m] of Object.entries(staffMap)) {\n    metrics.push({ staffName: name, ...m });\n  }\n  return { metrics, weekEnding: new Date().toISOString().slice(0, 10), staffCount: metrics.length };\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "LOOP",
+                  "displayName": "Loop Through Staff to Update Performance Sheet",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "items": "{{step_5['metrics']}}"
+                  },
+                  "firstLoopAction": {
+                    "name": "step_6a",
+                    "type": "PIECE",
+                    "displayName": "Update Staff Performance Record",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                        "sheetId": "staffPerformance",
+                        "columnName": "staffName",
+                        "searchValue": "{{step_6[loopItem]['staffName']}}",
+                        "values": {
+                          "filed": "{{step_6[loopItem]['filed']}}",
+                          "pending": "{{step_6[loopItem]['pending']}}",
+                          "overdue": "{{step_6[loopItem]['overdue']}}",
+                          "noticesResponded": "{{step_6[loopItem]['noticesResponded']}}",
+                          "docsCompleted": "{{step_6[loopItem]['docsCompleted']}}",
+                          "totalTasks": "{{step_6[loopItem]['totalTasks']}}",
+                          "lastUpdated": "{{step_5['weekEnding']}}"
+                        }
+                      },
+                      "pieceName": "@puchoaistudio/tool-google-sheets",
+                      "actionName": "update_row",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "spreadsheetId": { "type": "MANUAL" },
+                        "sheetId": { "type": "MANUAL" },
+                        "columnName": { "type": "MANUAL" },
+                        "searchValue": { "type": "MANUAL" },
+                        "values": {
+                          "type": "MANUAL",
+                          "schema": {
+                            "filed": { "type": "NUMBER", "required": false, "displayName": "Filed", "defaultValue": "0" },
+                            "pending": { "type": "NUMBER", "required": false, "displayName": "Pending", "defaultValue": "0" },
+                            "overdue": { "type": "NUMBER", "required": false, "displayName": "Overdue", "defaultValue": "0" },
+                            "noticesResponded": { "type": "NUMBER", "required": false, "displayName": "Notices Responded", "defaultValue": "0" },
+                            "docsCompleted": { "type": "NUMBER", "required": false, "displayName": "Docs Completed", "defaultValue": "0" },
+                            "totalTasks": { "type": "NUMBER", "required": false, "displayName": "Total Tasks", "defaultValue": "0" },
+                            "lastUpdated": { "type": "SHORT_TEXT", "required": false, "displayName": "Last Updated", "defaultValue": "" }
+                          }
+                        }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": true },
+                        "continueOnFailure": { "value": false }
+                      }
+                    },
+                    "nextAction": null
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "CODE",
+                    "displayName": "Compile WhatsApp Performance Summary",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "metrics": "{{step_5['metrics']}}",
+                        "weekEnding": "{{step_5['weekEnding']}}"
+                      },
+                      "sourceCode": {
+                        "code": "export const code = async (inputs) => {\n  const m = inputs.metrics || [];\n  let msg = '\\uD83D\\uDCCA *WEEKLY STAFF PERFORMANCE (' + inputs.weekEnding + ')*\\n\\n';\n  for (const s of m.slice(0, 10)) {\n    const total = s.totalTasks || 0;\n    const done = s.filed + s.noticesResponded + s.docsCompleted;\n    const rate = total > 0 ? Math.round((done / (total > 0 ? total : 1)) * 100) : 0;\n    msg += '\\uD83D\\uDC64 ' + s.staffName + ': ' + rate + '% (' + s.filed + ' filed, ' + s.pending + ' pending, ' + s.overdue + ' overdue)\\n';\n  }\n  return { message: msg };\n};",
+                        "packageJson": "{}"
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": false },
+                        "continueOnFailure": { "value": false }
+                      }
+                    },
+                    "nextAction": {
+                      "name": "step_8",
+                      "type": "PIECE",
+                      "displayName": "Send WhatsApp Summary to Partner",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "input": {
+                          "auth": "",
+                          "to": "91{{trigger['body']['partner_phone'] || '9876543210'}}",
+                          "text": "{{step_7['message']}}"
+                        },
+                        "pieceName": "@puchoaistudio/tool-whatsapp",
+                        "actionName": "sendMessage",
+                        "pieceVersion": "^2.0.0",
+                        "propertySettings": {
+                          "to": { "type": "MANUAL" },
+                          "text": { "type": "MANUAL" }
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": {
+                          "retryOnFailure": { "value": false },
+                          "continueOnFailure": { "value": true }
+                        }
+                      },
+                      "nextAction": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

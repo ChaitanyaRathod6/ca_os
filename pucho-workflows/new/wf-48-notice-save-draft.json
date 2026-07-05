@@ -1,0 +1,192 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-48 Notice Save Draft",
+  "description": "Triggered via webhook when user clicks Save Draft. Reads full notice from notices sheet, inserts draft into Save Draft sheet, updates notice status to 'drafted'.",
+  "tags": ["notices", "draft", "save", "webhook"],
+  "template": {
+    "displayName": "WF-48 Notice Save Draft",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Save Draft Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Notice by ID",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "664138993",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['notice_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Extract Notice Details",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": { "noticeRows": "{{step_1['data']}}" },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.noticeRows || [];\n  if (rows.length === 0) return { found: false, error: 'notice_not_found' };\n  const record = rows[0];\n  const vals = record.values || record;\n  return {\n    found: true,\n    row_number: record.row || 0,\n    notice_id: vals.A || record.id || '',\n    client: vals.B || record.client || '',\n    client_id: vals.C || record.clientId || '',\n    notice_type: vals.D || record.type || '',\n    section: vals.E || record.section || '',\n    due_date: vals.F || record.dueDate || '',\n    notice_status: vals.G || record.status || '',\n    details: vals.H || record.details || ''\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Save Draft to Sheet",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": 809940691,
+                "includeTeamDrives": false,
+                "as_string": false,
+                "first_row_headers": true,
+                "values": {
+                  "A": "{{step_2['notice_id']}}",
+                  "B": "{{trigger['body']['response_date']}}",
+                  "C": "{{trigger['body']['draft_text']}}",
+                  "D": "{{trigger['body']['approved_by']}}",
+                  "E": "{{trigger['body']['dispatched_to']}}",
+                  "F": "{{trigger['body']['dispatch_method']}}"
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "insert_row",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "values": {
+                  "type": "MANUAL",
+                  "schema": {
+                    "A": { "displayName": "notice_id", "defaultValue": "" },
+                    "B": { "displayName": "response_date", "defaultValue": "" },
+                    "C": { "displayName": "draft_text", "defaultValue": "" },
+                    "D": { "displayName": "approved_by", "defaultValue": "" },
+                    "E": { "displayName": "dispatched_to", "defaultValue": "" },
+                    "F": { "displayName": "dispatch_method", "defaultValue": "" }
+                  }
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Update Notice Status to Drafted",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "664138993",
+                  "columnName": "id",
+                  "searchValue": "{{step_2['notice_id']}}",
+                  "values": {
+                    "status": "drafted"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "update_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "columnName": { "type": "MANUAL" },
+                  "searchValue": { "type": "MANUAL" },
+                  "values": { "type": "MANUAL", "schema": {} }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": true } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Return Save Confirmation",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "responseType": "json",
+                    "respond": "stop",
+                    "body": {
+                      "success": true,
+                      "message": "Draft saved successfully.",
+                      "notice_id": "{{step_2['notice_id']}}",
+                      "client": "{{step_2['client']}}",
+                      "section": "{{step_2['section']}}",
+                      "notice_type": "{{step_2['notice_type']}}",
+                      "due_date": "{{step_2['due_date']}}",
+                      "draft_text": "{{trigger['body']['draft_text']}}",
+                      "response_date": "{{trigger['body']['response_date']}}"
+                    },
+                    "fields": {
+                      "success": true,
+                      "message": "Draft saved successfully.",
+                      "notice_id": "{{step_2['notice_id']}}",
+                      "client": "{{step_2['client']}}",
+                      "section": "{{step_2['section']}}",
+                      "notice_type": "{{step_2['notice_type']}}",
+                      "due_date": "{{step_2['due_date']}}",
+                      "draft_text": "{{trigger['body']['draft_text']}}",
+                      "response_date": "{{trigger['body']['response_date']}}"
+                    }
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

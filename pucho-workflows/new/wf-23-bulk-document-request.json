@@ -1,0 +1,187 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-23 Bulk Document Request",
+  "description": "Receives client_type filter, docType, and period via webhook. Reads and filters clients by type. Loops through matching clients: inserts document request into documents sheet, LLM drafts WhatsApp message, sends WhatsApp to each client. Returns summary.",
+  "tags": ["document", "bulk", "request", "whatsapp", "llm"],
+  "template": {
+    "displayName": "WF-23 Bulk Document Request",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Bulk Document Request Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read All Clients",
+        "valid": true,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Filter Clients by Type",
+          "valid": true,
+          "settings": {
+            "input": {
+              "clients": "{{step_1['data']}}",
+              "clientType": "{{trigger['body']['client_type']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const clients = inputs.clients || [];\n  const filterType = inputs.clientType || '';\n  const filtered = filterType ? clients.filter(c => (c.type || '').toLowerCase() === filterType.toLowerCase()) : clients;\n  return { matched: filtered.length, clients: filtered };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "LOOP",
+            "displayName": "Loop — Process Each Client",
+            "valid": true,
+            "settings": { "items": "{{step_2['clients']}}" },
+            "firstLoopAction": {
+              "name": "step_3a",
+              "type": "PIECE",
+              "displayName": "Insert Document Request",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "1432980608",
+                  "as_string": false,
+                  "first_row_headers": true,
+                  "values": {
+                    "id": "BULK-{{$now}}-{{step_3['item']['id']}}",
+                    "client": "{{step_3['item']['name']}}",
+                    "clientId": "{{step_3['item']['id']}}",
+                    "docType": "{{trigger['body']['doc_type']}}",
+                    "status": "Requested",
+                    "requestedDate": "{{$now}}",
+                    "period": "{{trigger['body']['period']}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": { "type": "MANUAL", "schema": {} }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+              },
+              "nextAction": {
+                "name": "step_3b",
+                "type": "PIECE",
+                "displayName": "LLM Draft WhatsApp",
+                "valid": true,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "model": "gpt-4o",
+                    "query": "You are a CA firm assistant. Draft a 3-line WhatsApp message requesting documents from a client. Use the client's first name.\n\nClient: {{step_3['item']['name']}}\nDocument: {{trigger['body']['doc_type']}}\nPeriod: {{trigger['body']['period']}}\n\nWrite ONLY the message.",
+                    "temperature": 0.7,
+                    "maxTokens": "300"
+                  },
+                  "pieceName": "@puchoaistudio/tool-llm-ai",
+                  "actionName": "askLlm",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "model": { "type": "MANUAL" },
+                    "query": { "type": "MANUAL" },
+                    "temperature": { "type": "MANUAL" },
+                    "maxTokens": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+                },
+                "nextAction": {
+                  "name": "step_3c",
+                  "type": "PIECE",
+                  "displayName": "Send WhatsApp to Client",
+                  "valid": true,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "to": "{{step_3['item']['owner_phone']}}",
+                      "text": "{{step_3b['data']['response']}}"
+                    },
+                    "pieceName": "@puchoaistudio/tool-whatsapp",
+                    "actionName": "sendMessage",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "to": { "type": "MANUAL" },
+                      "text": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+                  },
+                  "nextAction": null
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Return Summary",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "responseType": "json",
+                  "fields": {
+                    "success": true,
+                    "clients_processed": "{{step_2['matched']}}",
+                    "doc_type": "{{trigger['body']['doc_type']}}",
+                    "period": "{{trigger['body']['period']}}",
+                    "message": "Bulk document requests sent"
+                  },
+                  "respond": "stop"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-32 Invoice Payment Status Tracking",
+  "description": "Runs every Monday at 9 AM IST. Reads all invoices from the invoices sheet (97546527) where status is not 'paid'. Code categorizes invoices into overdue (past 30 days), due_soon (within 7 days), and pending. Sends a WhatsApp summary to the partner. For each overdue invoice, sends a WhatsApp payment reminder to the client.",
+  "tags": ["invoice", "payment", "tracking", "whatsapp", "reminder"],
+  "template": {
+    "displayName": "WF-32 Invoice Payment Status Tracking",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every Monday at 9 AM IST",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_week",
+        "input": {
+          "day_of_week": "Monday",
+          "hour": 9,
+          "minute": 0,
+          "timezone": "Asia/Kolkata"
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read All Invoices",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "97546527",
+            "limit": 1000
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Categorize Invoices by Payment Status",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "invoices": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const invs = inputs.invoices || [];\n  const now = Date.now();\n  const DAY = 86400000;\n  const overdue = []; const dueSoon = []; const pending = [];\n  let totalOutstanding = 0;\n  for (const inv of invs) {\n    const s = (inv.status || '').toLowerCase();\n    if (s === 'paid' || s === 'cancelled') continue;\n    const amt = Number(inv.total || inv.amount || 0);\n    totalOutstanding += amt;\n    const invDt = inv.invoice_date ? new Date(inv.invoice_date).getTime() : now;\n    const daysSince = Math.floor((now - invDt) / DAY);\n    const entry = { id: inv.id, invNo: inv.invoice_no, client: inv.client_name || inv.vendor_name, amount: amt, daysSince, phone: inv.client_phone || '' };\n    if (daysSince > 30) overdue.push(entry);\n    else if (daysSince > 23) dueSoon.push(entry);\n    else pending.push(entry);\n  }\n  return { overdue, dueSoon, pending, totalOutstanding, overdueCount: overdue.length, dueSoonCount: dueSoon.length, pendingCount: pending.length };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Send WhatsApp Payment Summary to Partner",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "to": "91{{trigger['body']['partner_phone'] || '9876543210'}}",
+                "text": "\uD83D\uDCB0 *WEEKLY INVOICE PAYMENT STATUS*\n\n\uD83D\uDD34 Overdue (>30 days): {{step_2['overdueCount']}} | \u20B9{{step_2['overdue'].reduce((s,i) => s + i.amount, 0)}}\n\uD83D\uDFE1 Due Soon (<7 days): {{step_2['dueSoonCount']}}\n\uD83D\uDFE2 Pending: {{step_2['pendingCount']}}\n\uD83D\uDCB5 Total Outstanding: \u20B9{{step_2['totalOutstanding']}}\n\n\uD83D\uDD0D Review in CA Practice OS > Invoices"
+              },
+              "pieceName": "@puchoaistudio/tool-whatsapp",
+              "actionName": "sendMessage",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "to": { "type": "MANUAL" },
+                "text": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "LOOP",
+              "displayName": "Loop Through Overdue Invoices",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "items": "{{step_2['overdue']}}"
+              },
+              "firstLoopAction": {
+                "name": "step_4a",
+                "type": "CODE",
+                "displayName": "Format Overdue Reminder Message",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "invoice": "{{step_4[loopItem]}}"
+                  },
+                  "sourceCode": {
+                    "code": "export const code = async (inputs) => {\n  const inv = inputs.invoice || {};\n  const msg = '\\uD83D\\uDCC4 *PAYMENT REMINDER*\\n\\nInvoice: ' + (inv.invNo || 'N/A') + '\\nAmount Due: \\u20B9' + (inv.amount || 0) + '\\nOverdue by: ' + (inv.daysSince || 0) + ' days\\n\\nPlease arrange payment at the earliest. Contact us if you have already paid.\\n\\n\\u2014 CA Practice OS';\n  return { phone: inv.phone || '', message: msg, invoiceId: inv.id };\n};",
+                    "packageJson": "{}"
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_4b",
+                  "type": "PIECE",
+                  "displayName": "Send WhatsApp Reminder to Client",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "to": "91{{step_4a['phone']}}",
+                      "text": "{{step_4a['message']}}"
+                    },
+                    "pieceName": "@puchoaistudio/tool-whatsapp",
+                    "actionName": "sendMessage",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "to": { "type": "MANUAL" },
+                      "text": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": true }
+                    }
+                  },
+                  "nextAction": null
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

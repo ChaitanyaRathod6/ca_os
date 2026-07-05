@@ -1,0 +1,285 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-25 New Notice Intake from Gmail",
+  "description": "Monitors Gmail for incoming emails from GST and Income Tax portals. On new email, OCR-parses the attached PDF notice, LLM-extracts section/type/due-date/client, inserts into notices sheet, alerts partner via WhatsApp, and saves the PDF to Google Drive.",
+  "tags": ["notices", "gmail", "ocr", "intake", "whatsapp"],
+  "template": {
+    "displayName": "WF-25 New Notice Intake from Gmail",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When New Tax Portal Email Received",
+      "valid": true,
+      "settings": {
+        "pieceName": "gmail",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "gmail_new_email_received",
+        "input": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "CODE",
+        "displayName": "Parse Email & Extract Attachment",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "emailSubject": "{{trigger['body']['subject']}}",
+            "emailBody": "{{trigger['body']['body']}}",
+            "emailFrom": "{{trigger['body']['from']}}",
+            "emailDate": "{{trigger['body']['date']}}",
+            "attachments": "{{trigger['data']['attachments']}}"
+          },
+          "sourceCode": {
+            "code": "export const code = async (inputs) => {\n  const attachments = inputs.attachments || [];\n  const pdfAttachment = attachments.find(a => \n    (a.mimeType && a.mimeType.includes('pdf')) || \n    (a.filename && a.filename.endsWith('.pdf'))\n  ) || attachments[0] || {};\n\n  const pdfUrl = pdfAttachment.url || pdfAttachment.fileUrl || '';\n  const pdfFilename = pdfAttachment.filename || 'notice.pdf';\n\n  const from = (inputs.emailFrom || '').toLowerCase();\n  let portal = 'Unknown';\n  if (from.includes('gst') || from.includes('gstn') || from.includes('cbic')) portal = 'GST';\n  else if (from.includes('incometax') || from.includes('itd') || from.includes('cpc')) portal = 'IT';\n  else if (from.includes('tds') || from.includes('tdscpc')) portal = 'TDS';\n  else if (from.includes('mca') || from.includes('roc')) portal = 'ROC';\n\n  return {\n    subject: inputs.emailSubject || '',\n    from: inputs.emailFrom || '',\n    date: inputs.emailDate || '',\n    pdfUrl,\n    pdfFilename,\n    portal,\n    emailBodySnippet: (inputs.emailBody || '').substring(0, 500)\n  };\n};",
+            "packageJson": "{}"
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "OCR Parse Notice PDF",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "model": "gpt-4o",
+              "url": "{{step_1['pdfUrl']}}",
+              "query": "This is a tax notice from an Indian government portal. Extract ALL of the following details exactly as written:\n1. Notice Type (Scrutiny / Intimation / Demand / Show Cause / Penalty / Summons / Assessment / Defective Return / Search / Other)\n2. Section number and Act (e.g. Section 61 of CGST Act, Section 143(1) of Income Tax Act)\n3. Assessment Year / Financial Year\n4. Date of the notice\n5. Due date for response (if mentioned)\n6. Name of the taxpayer / assessee\n7. GSTIN or PAN of the taxpayer\n8. The specific issue or demand raised (summary in 3-4 lines)\n9. The amount of demand/penalty if any (in Rs)\n10. Jurisdiction / Officer name\n\nFormat your response as a structured list with exact labels."
+            },
+            "pieceName": "@puchoaistudio/tool-ocr-analytics",
+            "actionName": "askImage/PDF",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "model": { "type": "MANUAL" },
+              "url": { "type": "MANUAL" },
+              "query": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Extract Structured Notice Data",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "Based on the following OCR-extracted text from an Indian tax notice, extract structured JSON data.\n\nOCR Text:\n{{step_2['data']['response']}}\n\nReturn ONLY valid JSON with these fields:\n{\n  \"noticeType\": \"Scrutiny|Intimation|Demand|Show Cause|Penalty|Summons|Assessment|Defective Return|Search|Other\",\n  \"section\": \"e.g. Sec 61, Sec 143(1), Sec 73\",\n  \"act\": \"GST|IT|TDS|ROC\",\n  \"assessmentYear\": \"e.g. FY 2024-25\",\n  \"noticeDate\": \"YYYY-MM-DD\",\n  \"dueDate\": \"YYYY-MM-DD\",\n  \"taxpayerName\": \"\",\n  \"gstin\": \"\",\n  \"pan\": \"\",\n  \"issueSummary\": \"3-4 line summary\",\n  \"demandAmount\": 0,\n  \"officerName\": \"\",\n  \"jurisdiction\": \"\"\n}\n\nUse the portal hint if available: {{step_1['portal']}}",
+                "temperature": 0.3,
+                "maxTokens": "1000"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Parse LLM JSON Output",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "llmOutput": "{{step_3['data']['response']}}",
+                  "emailMeta": "{{step_1}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  const t = inputs.llmOutput || '';\n  const meta = inputs.emailMeta || {};\n  const m = t.match(/\\{[\\s\\S]*\\}/);\n  let notice = {};\n  try { notice = JSON.parse(m ? m[0] : t); } catch (e) {\n    return { error: 'parse_failed', raw: t.substring(0, 300), subject: meta.subject };\n  }\n\n  const identifier = notice.gstin || notice.pan || '';\n  const searchField = notice.gstin ? 'gstin' : (notice.pan ? 'pan' : 'name');\n  const searchValue = identifier || notice.taxpayerName || '';\n\n  return {\n    ...notice,\n    searchField,\n    searchValue,\n    subject: meta.subject,\n    pdfUrl: meta.pdfUrl,\n    pdfFilename: meta.pdfFilename,\n    portal: meta.portal,\n    noticeDate: notice.noticeDate || meta.date || '',\n    dueDate: notice.dueDate || '',\n    noticeType: notice.noticeType || 'Other',\n    section: notice.section || 'Unknown',\n    taxpayerName: notice.taxpayerName || 'Unknown'\n  };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Find Client in Clients Sheet",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": "501268765",
+                    "columnName": "{{step_4['searchField']}}",
+                    "searchValue": "{{step_4['searchValue']}}",
+                    "limit": 1
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "find_rows",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": { "type": "MANUAL" },
+                    "sheetId": { "type": "MANUAL" },
+                    "columnName": { "type": "MANUAL" },
+                    "searchValue": { "type": "MANUAL" },
+                    "limit": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": true },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "CODE",
+                  "displayName": "Prepare Notice & Client Data",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "noticeData": "{{step_4}}",
+                      "clientRows": "{{step_5['data']}}"
+                    },
+                    "sourceCode": {
+                      "code": "export const code = async (inputs) => {\n  const notice = inputs.noticeData || {};\n  const rows = inputs.clientRows || [];\n  const client = rows[0] || {};\n\n  const clientName = client.name || notice.taxpayerName || 'Unknown Client';\n  const clientPhone = client.ownerPhone || client.phone || '';\n\n  const noticeId = 'N-' + Date.now();\n\n  return {\n    noticeId,\n    client: clientName,\n    clientPhone,\n    noticeType: notice.noticeType || 'Other',\n    section: notice.section || 'Unknown',\n    dueDate: notice.dueDate || '',\n    status: 'new',\n    details: notice.issueSummary || notice.subject || '',\n    portal: notice.portal || '',\n    demandAmount: notice.demandAmount || 0,\n    pdfUrl: notice.pdfUrl || '',\n    pdfFilename: notice.pdfFilename || 'notice.pdf',\n    foundClient: rows.length > 0\n  };\n};",
+                      "packageJson": "{}"
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Insert Notice into Notices Sheet",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                        "sheetId": "664138993",
+                        "values": {
+                          "id": "{{step_6['noticeId']}}",
+                          "client": "{{step_6['client']}}",
+                          "type": "{{step_6['noticeType']}}",
+                          "section": "{{step_6['section']}}",
+                          "dueDate": "{{step_6['dueDate']}}",
+                          "status": "new",
+                          "details": "{{step_6['details']}}"
+                        }
+                      },
+                      "pieceName": "@puchoaistudio/tool-google-sheets",
+                      "actionName": "insert_row",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "spreadsheetId": { "type": "MANUAL" },
+                        "sheetId": { "type": "MANUAL" },
+                        "values": {
+                          "type": "MANUAL",
+                          "schema": {
+                            "id": { "type": "SHORT_TEXT", "required": false, "displayName": "ID", "defaultValue": "" },
+                            "client": { "type": "SHORT_TEXT", "required": false, "displayName": "Client", "defaultValue": "" },
+                            "type": { "type": "SHORT_TEXT", "required": false, "displayName": "Type", "defaultValue": "" },
+                            "section": { "type": "SHORT_TEXT", "required": false, "displayName": "Section", "defaultValue": "" },
+                            "dueDate": { "type": "SHORT_TEXT", "required": false, "displayName": "Due Date", "defaultValue": "" },
+                            "status": { "type": "SHORT_TEXT", "required": false, "displayName": "Status", "defaultValue": "" },
+                            "details": { "type": "SHORT_TEXT", "required": false, "displayName": "Details", "defaultValue": "" }
+                          }
+                        }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": {
+                        "retryOnFailure": { "value": true },
+                        "continueOnFailure": { "value": false }
+                      }
+                    },
+                    "nextAction": {
+                      "name": "step_8",
+                      "type": "PIECE",
+                      "displayName": "Save Notice PDF to Drive",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "input": {
+                          "auth": "",
+                          "title": "{{step_6['client']}} - {{step_6['noticeType']}} - {{step_6['section']}}.pdf",
+                          "file": "{{step_6['pdfUrl']}}",
+                          "folder_id": ""
+                        },
+                        "pieceName": "@puchoaistudio/tool-google-drive",
+                        "actionName": "upload_gdrive_file",
+                        "pieceVersion": "^2.0.0",
+                        "propertySettings": {
+                          "title": { "type": "MANUAL" },
+                          "file": { "type": "MANUAL" },
+                          "folder_id": { "type": "MANUAL" }
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": {
+                          "retryOnFailure": { "value": true },
+                          "continueOnFailure": { "value": true }
+                        }
+                      },
+                      "nextAction": {
+                        "name": "step_9",
+                        "type": "PIECE",
+                        "displayName": "Send WhatsApp Alert to Partner",
+                        "valid": true,
+                        "skip": false,
+                        "settings": {
+                          "input": {
+                            "auth": "",
+                            "to": "{{step_6['partnerPhone'] || '919876543210'}}",
+                            "text": "\\u{1F6A8} *NEW NOTICE RECEIVED*\n\n\\u{1F465} Client: {{step_6['client']}}\n\\u{1F4CB} Type: {{step_6['noticeType']}}\n\\u{1F4DC} Section: {{step_6['section']}}\n\\u{1F4C5} Due: {{step_6['dueDate']}}\n\\u{1F4B0} Demand: \\u20B9{{step_6['demandAmount']}}\n\\n\\u{1F4DD} {{step_6['details']}}\n\\n\\u{1F50D} Review in CA Practice OS > Notices Inbox"
+                          },
+                          "pieceName": "@puchoaistudio/tool-whatsapp",
+                          "actionName": "sendMessage",
+                          "pieceVersion": "^2.0.0",
+                          "propertySettings": {
+                            "to": { "type": "MANUAL" },
+                            "text": { "type": "MANUAL" }
+                          },
+                          "sampleData": {},
+                          "errorHandlingOptions": {
+                            "retryOnFailure": { "value": false },
+                            "continueOnFailure": { "value": true }
+                          }
+                        },
+                        "nextAction": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

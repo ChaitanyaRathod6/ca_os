@@ -1,0 +1,230 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-26 Notice AI Draft Response",
+  "description": "Triggered via webhook with a notice_id. Reads notice from notices sheet, uses LLM (gpt-4o) to draft a professional response, assembles final output via CODE, stores in noticeResponseLog, and returns draft_text to the dashboard.",
+  "tags": ["notices", "draft", "response", "llm", "webhook"],
+  "template": {
+    "displayName": "WF-26 Notice AI Draft Response",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Draft Response Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Notice by ID",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "664138993",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['notice_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Extract Notice Details",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": { "noticeRows": "{{step_1['data']}}" },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.noticeRows || [];\n  if (rows.length === 0) return { found: false, error: 'notice_not_found' };\n  const record = rows[0];\n  const vals = record.values || record;\n  return {\n    found: true,\n    row_number: record.row || 0,\n    notice_id: vals.A || record.id || '',\n    client_name: vals.B || record.client || '',\n    notice_type: vals.D || record.type || '',\n    section: vals.E || record.section || '',\n    due_date: vals.F || record.dueDate || '',\n    notice_status: vals.G || record.status || '',\n    details: vals.H || record.details || ''\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Draft Response",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a Chartered Accountant drafting a formal response to a regulatory notice. Draft a professional, legally appropriate response addressing the notice details below. Use formal letter format.\n\nSection: {{step_2['section']}}\nNotice Type: {{step_2['notice_type']}}\nClient: {{step_2['client_name']}}\nNotice Details: {{step_2['details']}}\nDue Date: {{step_2['due_date']}}\nStatus: {{step_2['notice_status']}}\n\nWrite ONLY the response letter. Professional tone.",
+                "temperature": 0.4,
+                "maxTokens": "2000"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "CODE",
+              "displayName": "Assemble Final Output",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "found": "{{step_2['found']}}",
+                  "row_number": "{{step_2['row_number']}}",
+                  "notice_id": "{{step_2['notice_id']}}",
+                  "client_name": "{{step_2['client_name']}}",
+                  "notice_type": "{{step_2['notice_type']}}",
+                  "section": "{{step_2['section']}}",
+                  "due_date": "{{step_2['due_date']}}",
+                  "notice_status": "{{step_2['notice_status']}}",
+                  "details": "{{step_2['details']}}",
+                  "llm_response": "{{step_3['data']['response']}}",
+                  "llm_raw": "{{step_3}}"
+                },
+                "sourceCode": {
+                  "code": "export const code = async (inputs) => {\n  let draftText = inputs.llm_response || '';\n  if (!draftText && inputs.llm_raw) {\n    try {\n      const raw = typeof inputs.llm_raw === 'string' ? JSON.parse(inputs.llm_raw) : inputs.llm_raw;\n      draftText = (raw && raw.data && raw.data.response) || (raw && raw.response) || (raw && raw.text) || (raw && raw.content) || '';\n    } catch (e) {\n      draftText = typeof inputs.llm_raw === 'string' ? inputs.llm_raw : '';\n    }\n  }\n  return {\n    found: inputs.found || false,\n    row_number: inputs.row_number || 0,\n    notice_id: inputs.notice_id || '',\n    client_name: inputs.client_name || '',\n    notice_type: inputs.notice_type || '',\n    section: inputs.section || '',\n    due_date: inputs.due_date || '',\n    notice_status: inputs.notice_status || '',\n    details: inputs.details || '',\n    response_date: new Date().toISOString().slice(0, 10),\n    draft_text: draftText,\n    approved_by: '',\n    dispatched_to: '',\n    dispatch_method: 'Email'\n  };\n};",
+                  "packageJson": "{}"
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Save Draft to noticeResponseLog",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                    "sheetId": 1068549989,
+                    "includeTeamDrives": false,
+                    "as_string": false,
+                    "first_row_headers": true,
+                    "values": {
+                      "A": "{{step_4['notice_id']}}",
+                      "B": "{{step_4['response_date']}}",
+                      "C": "{{step_4['draft_text']}}",
+                      "D": "{{step_4['approved_by']}}",
+                      "E": "{{step_4['dispatched_to']}}",
+                      "F": "{{step_4['dispatch_method']}}"
+                    }
+                  },
+                  "pieceName": "@puchoaistudio/tool-google-sheets",
+                  "actionName": "insert_row",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "spreadsheetId": { "type": "MANUAL" },
+                    "sheetId": { "type": "MANUAL" },
+                    "values": {
+                      "type": "MANUAL",
+                      "schema": {
+                        "A": { "displayName": "notice_id", "defaultValue": "" },
+                        "B": { "displayName": "response_date", "defaultValue": "" },
+                        "C": { "displayName": "draft_text", "defaultValue": "" },
+                        "D": { "displayName": "approved_by", "defaultValue": "" },
+                        "E": { "displayName": "dispatched_to", "defaultValue": "" },
+                        "F": { "displayName": "dispatch_method", "defaultValue": "" }
+                      }
+                    }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": true } }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Return Draft Response",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "responseType": "json",
+                      "respond": "stop",
+                      "body": {
+                        "success": true,
+                        "found": "{{step_4.found}}",
+                        "row_number": "{{step_4.row_number}}",
+                        "notice_id": "{{step_4.notice_id}}",
+                        "client_name": "{{step_4.client_name}}",
+                        "notice_type": "{{step_4.notice_type}}",
+                        "section": "{{step_4.section}}",
+                        "due_date": "{{step_4.due_date}}",
+                        "notice_status": "{{step_4.notice_status}}",
+                        "details": "{{step_4.details}}",
+                        "response_date": "{{step_4.response_date}}",
+                        "draft_text": "{{step_4.draft_text}}",
+                        "approved_by": "{{step_4.approved_by}}",
+                        "dispatched_to": "{{step_4.dispatched_to}}",
+                        "dispatch_method": "{{step_4.dispatch_method}}",
+                        "message": "Draft response generated"
+                      },
+                      "fields": {
+                        "success": true,
+                        "found": "{{step_4.found}}",
+                        "row_number": "{{step_4.row_number}}",
+                        "notice_id": "{{step_4.notice_id}}",
+                        "client_name": "{{step_4.client_name}}",
+                        "notice_type": "{{step_4.notice_type}}",
+                        "section": "{{step_4.section}}",
+                        "due_date": "{{step_4.due_date}}",
+                        "notice_status": "{{step_4.notice_status}}",
+                        "details": "{{step_4.details}}",
+                        "response_date": "{{step_4.response_date}}",
+                        "draft_text": "{{step_4.draft_text}}",
+                        "approved_by": "{{step_4.approved_by}}",
+                        "dispatched_to": "{{step_4.dispatched_to}}",
+                        "dispatch_method": "{{step_4.dispatch_method}}",
+                        "message": "Draft response generated"
+                      }
+                    },
+                    "pieceName": "@puchoaistudio/tool-webhook",
+                    "actionName": "return_response",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "responseType": { "type": "MANUAL" },
+                      "fields": { "type": "MANUAL", "schema": {} },
+                      "respond": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

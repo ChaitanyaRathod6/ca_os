@@ -1,0 +1,224 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-43 User Role Update",
+  "description": "Receives staff email, role, and permissions via webhook. Reads firmSettings to get current staff list. Code node updates the staff list with new role/permissions. Updates firmSettings sheet. Logs to auditLog. Sends WhatsApp confirmation to partner. Returns response.",
+  "tags": ["user", "role", "staff", "sync", "webhook"],
+  "template": {
+    "displayName": "WF-43 User Role Update",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When User Role Update Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Firm Settings for Staff List",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "1952093758",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Update Staff List with New Role",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "firmSettings": "{{step_1['data']}}",
+              "body": "{{trigger['body']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const settings = (inputs.firmSettings && inputs.firmSettings[0]) || {};\n  const body = inputs.body || {};\n  const staffEmail = body.staffEmail || '';\n  const role = body.role || '';\n  const permissions = body.permissions || '';\n  const partnerPhone = settings.partnerPhone || settings.ownerPhone || '';\n  let staffList = [];\n  try { staffList = typeof settings.staff === 'string' ? JSON.parse(settings.staff) : (settings.staff || []); } catch (e) { staffList = []; }\n  let found = false;\n  for (const s of staffList) {\n    if (s.email === staffEmail) { s.role = role; s.permissions = permissions; s.updatedAt = new Date().toISOString(); found = true; break; }\n  }\n  if (!found) staffList.push({ email: staffEmail, role, permissions, addedAt: new Date().toISOString() });\n  return { staffJson: JSON.stringify(staffList), partnerPhone, staffEmail, role, permissions, found, staffCount: staffList.length };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Update Firm Settings Staff Column",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "1952093758",
+                "columnName": "firmName",
+                "searchValue": "{{step_1['data'][0]['firmName']}}",
+                "values": {
+                  "staff": "{{step_2['staffJson']}}"
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "update_row",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "columnName": { "type": "MANUAL" },
+                "searchValue": { "type": "MANUAL" },
+                "values": {
+                  "type": "MANUAL",
+                  "schema": {
+                    "staff": { "type": "SHORT_TEXT", "required": false, "displayName": "Staff", "defaultValue": "" }
+                  }
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": true },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Log Role Change to Audit Log",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "auditLog",
+                  "values": {
+                    "timestamp": "{{$now}}",
+                    "workflow_id": "WF-43",
+                    "action": "role_update",
+                    "entity_type": "staff",
+                    "entity_id": "{{step_2['staffEmail']}}",
+                    "old_value": "",
+                    "new_value": "Role:{{step_2['role']}},Permissions:{{step_2['permissions']}}",
+                    "user": "system"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "timestamp": { "type": "SHORT_TEXT", "required": false, "displayName": "Timestamp", "defaultValue": "" },
+                      "workflow_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Workflow ID", "defaultValue": "" },
+                      "action": { "type": "SHORT_TEXT", "required": false, "displayName": "Action", "defaultValue": "" },
+                      "entity_type": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity Type", "defaultValue": "" },
+                      "entity_id": { "type": "SHORT_TEXT", "required": false, "displayName": "Entity ID", "defaultValue": "" },
+                      "old_value": { "type": "SHORT_TEXT", "required": false, "displayName": "Old Value", "defaultValue": "" },
+                      "new_value": { "type": "SHORT_TEXT", "required": false, "displayName": "New Value", "defaultValue": "" },
+                      "user": { "type": "SHORT_TEXT", "required": false, "displayName": "User", "defaultValue": "" }
+                    }
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp Confirmation to Partner",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "{{step_2['partnerPhone']}}",
+                    "text": "Staff role updated: {{step_2['staffEmail']}} is now *{{step_2['role']}}*. Total staff: {{step_2['staffCount']}}.\n\u2014 CA Practice OS"
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": { "type": "MANUAL" },
+                    "text": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Return Success Response",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "responseType": "json",
+                      "fields": {
+                        "success": true,
+                        "message": "Role updated for {{step_2['staffEmail']}}",
+                        "role": "{{step_2['role']}}",
+                        "staffCount": "{{step_2['staffCount']}}"
+                      },
+                      "respond": "stop"
+                    },
+                    "pieceName": "@puchoaistudio/tool-webhook",
+                    "actionName": "return_response",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "responseType": { "type": "MANUAL" },
+                      "fields": { "type": "MANUAL", "schema": {} },
+                      "respond": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": { "value": false },
+                      "continueOnFailure": { "value": false }
+                    }
+                  },
+                  "nextAction": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

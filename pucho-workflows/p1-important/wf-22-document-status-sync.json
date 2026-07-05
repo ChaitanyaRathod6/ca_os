@@ -1,0 +1,172 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-22 Document Status Update Sync",
+  "description": "Runs every 4 hours. Reads all documents, identifies stale documents where status has not changed in 7+ days, updates the documentChaseLog with flag, and sends WhatsApp to partner if stale count is greater than 0.",
+  "tags": ["documents", "status", "sync", "stale", "whatsapp"],
+  "template": {
+    "displayName": "WF-22 Document Status Update Sync",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "Every 4 Hours",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-schedule",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "every_x_hours",
+        "input": {
+          "hours": 4
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Documents Sheet",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "1432980608",
+            "limit": 500
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read documentChaseLog",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "documentChaseLog",
+              "limit": 500
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": true }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Identify Stale Documents",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "docRows": "{{step_1['data']}}",
+                "chaseLogRows": "{{step_2['data']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const docs = inputs.docRows || [];\n  const now = new Date();\n  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);\n\n  const staleDocs = [];\n  for (const d of docs) {\n    const status = (d.status || '').toLowerCase();\n    if (status === 'received' || status === 'completed' || status === 'closed') continue;\n    const lastModified = d.lastFollowUp || d.last_follow_up || d.requestedDate || '';\n    if (lastModified && new Date(lastModified) < sevenDaysAgo) {\n      staleDocs.push({\n        id: d.id, client: d.client, docType: d.docType || d.doc_type,\n        status, lastModified, daysStale: Math.ceil((now - new Date(lastModified)) / (24 * 60 * 60 * 1000))\n      });\n    }\n  }\n\n  const staleCount = staleDocs.length;\n  let staleList = '';\n  for (const s of staleDocs.slice(0, 5)) {\n    staleList += `${s.client}: ${s.docType} (${s.status}, ${s.daysStale}d stale)\\n`;\n  }\n\n  return { staleCount, staleDocs, staleList, hasStale: staleCount > 0 };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Log Stale Documents to documentChaseLog",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "documentChaseLog",
+                  "values": {
+                    "check_type": "stale_scan",
+                    "stale_count": "{{step_3['staleCount']}}",
+                    "flagged_at": "",
+                    "documents": "{{step_3['staleList']}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "check_type": { "type": "SHORT_TEXT", "required": false, "displayName": "Check Type", "defaultValue": "" },
+                      "stale_count": { "type": "SHORT_TEXT", "required": false, "displayName": "Stale Count", "defaultValue": "" },
+                      "flagged_at": { "type": "SHORT_TEXT", "required": false, "displayName": "Flagged At", "defaultValue": "" },
+                      "documents": { "type": "LONG_TEXT", "required": false, "displayName": "Documents", "defaultValue": "" }
+                    }
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": true },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp to Partner if Stale Docs Found",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "919876543210",
+                    "text": "\\u{1F4CB} *Stale Documents Alert*\n\n{{step_3['staleCount']}} document(s) have had no status update in 7+ days:\n\n{{step_3['staleList']}}\n\nConsider following up with these clients."
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": { "type": "MANUAL" },
+                    "text": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": true }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

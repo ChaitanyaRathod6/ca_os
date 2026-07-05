@@ -1,0 +1,274 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-25 Document Chase WhatsApp",
+  "description": "Triggered via UI Chase button. Reads document and client sheets, LLM drafts a chase message, sends via WhatsApp, logs to documentChaseLog, and updates the documents sheet. Returns success.",
+  "tags": ["document", "chase", "whatsapp", "webhook", "ui"],
+  "template": {
+    "displayName": "WF-25 Document Chase WhatsApp",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Chase via WhatsApp Button Clicked",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Find Document by ID",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "1432980608",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['document_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Lookup Client Phone",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "501268765",
+              "columnName": "name",
+              "searchValue": "{{trigger['body']['client_name']}}",
+              "limit": 1
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "find_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "columnName": { "type": "MANUAL" },
+              "searchValue": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Extract Phone & Chase Context",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "docRows": "{{step_1['data']}}",
+                "clientRows": "{{step_2['data']}}",
+                "body": "{{trigger['body']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const docRows = inputs.docRows || [];\n  const clientRows = inputs.clientRows || [];\n  const body = inputs.body || {};\n\n  const docRecord = docRows[0] || {};\n  const docVals = docRecord.values || docRecord;\n  const row_number = docRecord.row || 0;\n\n  const document_id    = docVals.A || docVals.id          || body.document_id || '';\n  const client_name    = docVals.B || docVals.client      || body.client_name || 'Valued Client';\n  const client_id      = docVals.C || docVals.clientId    || body.client_id   || '';\n  const doc_type       = docVals.D || docVals.docType     || body.doc_type    || 'documents';\n  const doc_status     = docVals.E || docVals.status      || 'Requested';\n  const requested_date = docVals.F || docVals.requestedDate || '';\n  const last_follow_up = docVals.G || docVals.lastFollowUp || '';\n  const period         = docVals.H || docVals.period      || body.period      || 'current period';\n  const notes          = docVals.I || docVals.notes       || '';\n\n  const clientRecord = clientRows[0] || {};\n  const clientVals = clientRecord.values || clientRecord;\n  const phone = clientVals.ownerPhone || clientVals.phone || clientRecord.ownerPhone || clientRecord.phone || '';\n\n  const timestamp = new Date().toISOString();\n  const today = timestamp.slice(0, 10);\n\n  return {\n    row_number,\n    document_id,\n    client_name,\n    client_id,\n    doc_type,\n    doc_status,\n    requested_date,\n    last_follow_up,\n    period,\n    notes,\n    phone,\n    today,\n    timestamp,\n    action: 'whatsapp_chase',\n    channel: 'WhatsApp',\n    message: '',\n    response: 'Sent'\n  };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "LLM Draft WhatsApp Chase Message",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "model": "gpt-4o",
+                  "query": "You are a CA firm assistant. Draft a short, polite 2-3 line WhatsApp message chasing a client for pending documents.\n\nClient: {{step_3['client_name']}}\nDocument: {{step_3['doc_type']}}\nPeriod: {{step_3['period']}}\n\nUse the client's first name. Warm, professional tone. Gently remind them the documents are pending. Write ONLY the message, no markdown or quotes.",
+                  "temperature": 0.7,
+                  "maxTokens": "500"
+                },
+                "pieceName": "@puchoaistudio/tool-llm-ai",
+                "actionName": "askLlm",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "model": { "type": "MANUAL" },
+                  "query": { "type": "MANUAL" },
+                  "temperature": { "type": "MANUAL" },
+                  "maxTokens": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send WhatsApp to Client",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "{{step_3['phone']}}",
+                    "text": "{{step_4['data']['response']}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-whatsapp",
+                  "actionName": "sendMessage",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": { "type": "MANUAL" },
+                    "text": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Log to documentChaseLog",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                      "sheetId": 208131635,
+                      "includeTeamDrives": false,
+                      "as_string": false,
+                      "first_row_headers": true,
+                      "values": {
+                        "A": "{{step_3['document_id']}}",
+                        "B": "{{step_3['action']}}",
+                        "C": "{{step_3['timestamp']}}",
+                        "D": "{{step_3['channel']}}",
+                        "E": "{{step_4['data']['response']}}",
+                        "F": "{{step_3['response']}}"
+                      }
+                    },
+                    "pieceName": "@puchoaistudio/tool-google-sheets",
+                    "actionName": "insert_row",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "spreadsheetId": { "type": "MANUAL" },
+                      "sheetId": { "type": "MANUAL" },
+                      "values": {
+                        "type": "MANUAL",
+                        "schema": {
+                          "A": { "displayName": "document_id", "defaultValue": "" },
+                          "B": { "displayName": "action", "defaultValue": "" },
+                          "C": { "displayName": "timestamp", "defaultValue": "" },
+                          "D": { "displayName": "channel", "defaultValue": "" },
+                          "E": { "displayName": "message", "defaultValue": "" },
+                          "F": { "displayName": "response", "defaultValue": "" }
+                        }
+                      }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": true } }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Update Documents Sheet",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                        "sheetId": "1432980608",
+                        "row": "{{step_3['row_number']}}",
+                        "values": {
+                          "status": "{{step_3['doc_status']}}",
+                          "lastFollowUp": "{{step_3['today']}}"
+                        }
+                      },
+                      "pieceName": "@puchoaistudio/tool-google-sheets",
+                      "actionName": "update_row",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "spreadsheetId": { "type": "MANUAL" },
+                        "sheetId": { "type": "MANUAL" },
+                        "row": { "type": "MANUAL" },
+                        "values": {
+                          "type": "MANUAL",
+                          "schema": {
+                            "status": { "displayName": "Status", "defaultValue": "" },
+                            "lastFollowUp": { "displayName": "Last Follow-Up", "defaultValue": "" }
+                          }
+                        }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": true } }
+                    },
+                    "nextAction": {
+                      "name": "step_8",
+                      "type": "PIECE",
+                      "displayName": "Return Success",
+                      "valid": true,
+                      "skip": false,
+                      "settings": {
+                        "input": {
+                          "auth": "",
+                          "responseType": "json",
+                          "fields": {
+                            "success": true,
+                            "row_number": "{{step_3['row_number']}}",
+                            "document_id": "{{step_3['document_id']}}",
+                            "client": "{{step_3['client_name']}}",
+                            "client_id": "{{step_3['client_id']}}",
+                            "doc_type": "{{step_3['doc_type']}}",
+                            "doc_status": "{{step_3['doc_status']}}",
+                            "period": "{{step_3['period']}}",
+                            "phone": "{{step_3['phone']}}",
+                            "action": "{{step_3['action']}}",
+                            "channel": "{{step_3['channel']}}",
+                            "message": "{{step_4['data']['response']}}",
+                            "response": "{{step_3['response']}}",
+                            "timestamp": "{{step_3['timestamp']}}"
+                          },
+                          "respond": "stop"
+                        },
+                        "pieceName": "@puchoaistudio/tool-webhook",
+                        "actionName": "return_response",
+                        "pieceVersion": "^2.0.0",
+                        "propertySettings": {
+                          "responseType": { "type": "MANUAL" },
+                          "fields": { "type": "MANUAL", "schema": {} },
+                          "respond": { "type": "MANUAL" }
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                      },
+                      "nextAction": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

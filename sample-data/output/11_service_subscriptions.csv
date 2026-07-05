@@ -1,0 +1,51 @@
+id,client,clientId,service,price,startDate,endDate,status,paymentStatus,autoRenew
+s1,Ruchi Choudhury Exporters,2,GST Filing (Quarterly),5000,2026-04-12,2027-04-12,Expired,Paid,No
+s2,Pradeep Naidu Services,25,MIS Reporting,4000,2025-06-09,2026-06-09,Active,Paid,Yes
+s3,Seema Malhotra Corp,42,GST Filing (Quarterly),5000,2025-06-05,2026-06-05,Active,Paid,No
+s4,Rashmi Das Services,34,GST Filing (Monthly),2000,2026-03-13,2027-03-13,Active,Paid,Yes
+s5,Swati Mishra Corp,14,ITR Filing (Individual),1500,2025-12-25,2026-12-25,Active,Paid,Yes
+s6,Naresh Bhatia Agencies,40,GST Filing (Quarterly),5000,2025-12-14,2026-12-14,Active,Pending,Yes
+s7,Seema Malhotra Corp,42,ITR Filing (Individual),1500,2025-11-04,2026-11-04,Active,Paid,No
+s8,Madhu Mehta Associates,47,Notice Reply Drafting,2000,2025-06-15,2026-06-15,Active,Pending,No
+s9,Mahesh Nair Solutions,18,ROC Annual Filing,8000,2025-11-12,2026-11-12,Active,Paid,No
+s10,Alok Kapoor Industries,39,ROC Annual Filing,8000,2025-06-16,2026-06-16,Active,Paid,No
+s11,Neha Patel Exporters,16,GST Reconciliation,3500,2026-04-27,2027-04-27,Active,Paid,No
+s12,Anil Patel Exporters,4,ITR Filing (Business),5000,2025-12-20,2026-12-20,Expired,Paid,Yes
+s13,Nidhi Jain LLP,30,ITR Filing (Business),5000,2026-01-27,2027-01-27,Active,Paid,No
+s14,Rashmi Das Services,34,ITR Filing (Individual),1500,2025-10-25,2026-10-25,Expired,Paid,No
+s15,Ruchi Choudhury Exporters,2,GST Filing (Quarterly),5000,2025-07-02,2026-07-02,Active,Pending,Yes
+s16,Bhavna Pillai Trading Co,31,MIS Reporting,4000,2025-11-11,2026-11-11,Active,Paid,No
+s17,Sandeep Thakur Solutions,13,GST Reconciliation,3500,2025-12-22,2026-12-22,Active,Paid,No
+s18,Vikram Pandey Services,19,TDS Return (Quarterly),3000,2025-08-20,2026-08-20,Active,Paid,Yes
+s19,Anil Kohli Exporters,10,Notice Reply Drafting,2000,2025-08-07,2026-08-07,Active,Paid,No
+s20,Preeti Naidu Industries,20,GST Filing (Quarterly),5000,2025-06-21,2026-06-21,Active,Paid,No
+s21,Nidhi Naidu & Sons,28,MIS Reporting,4000,2026-01-25,2027-01-25,Active,Paid,No
+s22,Shweta Mishra & Sons,50,Audit Services,25000,2025-12-24,2026-12-24,Active,Paid,Yes
+s23,Manohar Sharma Agencies,6,GST Filing (Quarterly),5000,2025-07-11,2026-07-11,Active,Paid,Yes
+s24,Karan Sen Consultants,5,ITR Filing (Business),5000,2025-12-03,2026-12-03,Active,Pending,Yes
+s25,Alok Kapoor Industries,39,MIS Reporting,4000,2026-03-01,2027-03-01,Active,Pending,No
+s26,Neha Patel Exporters,16,ITR Filing (Individual),1500,2025-10-09,2026-10-09,Active,Pending,Yes
+s27,Manohar Sharma Agencies,6,ITR Filing (Individual),1500,2026-03-15,2027-03-15,Active,Paid,No
+s28,Rohit Malhotra & Sons,1,Notice Reply Drafting,2000,2026-03-27,2027-03-27,Active,Paid,Yes
+s29,Nitin Bhatia Trading Co,45,GST Reconciliation,3500,2025-11-06,2026-11-06,Active,Paid,Yes
+s30,Rashmi Das Services,34,GST Reconciliation,3500,2026-01-14,2027-01-14,Active,Paid,Yes
+s31,Nidhi Jain LLP,30,GST Filing (Monthly),2000,2025-08-20,2026-08-20,Active,Paid,Yes
+s32,Anil Kohli Exporters,10,GST Reconciliation,3500,2026-04-06,2027-04-06,Active,Pending,Yes
+s33,Madhu Sen Solutions,21,Notice Reply Drafting,2000,2026-01-02,2027-01-02,Expired,Pending,Yes
+s34,Sanjay Pillai Consultants,43,ITR Filing (Business),5000,2025-11-30,2026-11-30,Expired,Pending,No
+s35,Karan Nair LLP,23,Notice Reply Drafting,2000,2025-12-05,2026-12-05,Active,Paid,No
+s36,Naresh Bhatia Agencies,40,ROC Annual Filing,8000,2025-09-04,2026-09-04,Active,Paid,No
+s37,Ritu Nair Consultants,33,ITR Filing (Business),5000,2026-04-13,2027-04-13,Active,Paid,Yes
+s38,Bhavna Thakur Distributors,38,GST Filing (Quarterly),5000,2026-01-08,2027-01-08,Active,Paid,No
+s39,Nidhi Naidu & Sons,28,MIS Reporting,4000,2026-03-17,2027-03-17,Active,Paid,No
+s40,Alok Chauhan Trading Co,26,ITR Filing (Business),5000,2025-09-17,2026-09-17,Active,Paid,Yes
+s41,Sandeep Reddy & Co.,36,ITR Filing (Individual),1500,2025-08-13,2026-08-13,Active,Paid,No
+s42,Preeti Naidu Industries,20,ITR Filing (Individual),1500,2026-04-24,2027-04-24,Active,Paid,Yes
+s43,Shweta Bhatia Industries,49,GST Filing (Quarterly),5000,2026-01-18,2027-01-18,Active,Pending,Yes
+s44,Ruchi Choudhury Exporters,2,GST Filing (Monthly),2000,2025-07-24,2026-07-24,Expired,Paid,Yes
+s45,Swati Das & Co.,8,TDS Return (Quarterly),3000,2025-10-11,2026-10-11,Active,Paid,No
+s46,Amit Banerjee Solutions,44,GST Filing (Monthly),2000,2025-06-06,2026-06-06,Active,Paid,No
+s47,Neha Patel Exporters,16,MIS Reporting,4000,2025-11-10,2026-11-10,Active,Paid,No
+s48,Shweta Bhatia Industries,49,GST Reconciliation,3500,2026-02-08,2027-02-08,Active,Paid,No
+s49,Dinesh Nair Pvt Ltd,46,GST Reconciliation,3500,2025-06-25,2026-06-25,Active,Paid,Yes
+s50,Bhavna Pillai Trading Co,31,Notice Reply Drafting,2000,2025-06-20,2026-06-20,Expired,Paid,Yes

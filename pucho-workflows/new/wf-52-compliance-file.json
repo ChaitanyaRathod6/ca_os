@@ -1,0 +1,141 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-52 Compliance Mark as Filed",
+  "description": "Triggered via Compliance page 'Mark as Filed' button. Finds the compliance item in the compliance sheet by ID, updates its status to 'filed' with the filing date, and returns success.",
+  "tags": ["compliance", "filing", "webhook", "ui"],
+  "template": {
+    "displayName": "WF-52 Compliance Mark as Filed",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Mark as Filed Button Clicked",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": { "authType": "none", "authFields": {} }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Find Compliance Item by ID",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "397389916",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['compliance_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Extract Row Number & Prepare Update",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "rows": "{{step_1['data']}}",
+              "body": "{{trigger['body']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.rows || [];\n  const body = inputs.body || {};\n\n  const record = rows[0] || {};\n  const row_number = record.row || 0;\n  const vals = record.values || record;\n\n  const compliance_id = vals.id || vals.A || body.compliance_id || '';\n  const client_name = vals.client || vals.B || body.client_name || '';\n  const return_type = vals.returnType || vals.D || body.return_type || '';\n  const filed_date = body.filed_date || new Date().toISOString().split('T')[0];\n\n  return { row_number, compliance_id, client_name, return_type, filed_date };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "Update Compliance Item Status to Filed",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                "sheetId": "397389916",
+                "row": "{{step_2['row_number']}}",
+                "values": {
+                  "status": "filed",
+                  "updatedAt": "{{step_2['filed_date']}}"
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-google-sheets",
+              "actionName": "update_row",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "spreadsheetId": { "type": "MANUAL" },
+                "sheetId": { "type": "MANUAL" },
+                "row": { "type": "MANUAL" },
+                "values": {
+                  "type": "MANUAL",
+                  "schema": {
+                    "status": { "displayName": "Status", "defaultValue": "" },
+                    "updatedAt": { "displayName": "Updated At", "defaultValue": "" }
+                  }
+                }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Return Success",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "responseType": "json",
+                  "fields": {
+                    "success": true,
+                    "compliance_id": "{{step_2['compliance_id']}}",
+                    "client_name": "{{step_2['client_name']}}",
+                    "return_type": "{{step_2['return_type']}}",
+                    "filed_date": "{{step_2['filed_date']}}",
+                    "status": "filed"
+                  },
+                  "respond": "stop"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

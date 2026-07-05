@@ -1,0 +1,272 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-27 Notice Response Approval and Dispatch",
+  "description": "Triggered via webhook with notice_id and approved_text. Reads notice and client details, updates notice status, logs the approved response, sends via Gmail to the authority, and confirms via WhatsApp to the partner.",
+  "tags": ["notices", "response", "dispatch", "gmail", "whatsapp", "webhook"],
+  "template": {
+    "displayName": "WF-27 Notice Response Approval and Dispatch",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Approved Response Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read Notice by ID",
+        "valid": true,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "664138993",
+            "columnName": "id",
+            "searchValue": "{{trigger['body']['notice_id']}}",
+            "limit": 1
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "displayName": "Read Firm Settings for Partner Info",
+          "valid": true,
+          "settings": {
+            "input": {
+              "auth": "",
+              "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+              "sheetId": "1952093758",
+              "limit": 10
+            },
+            "pieceName": "@puchoaistudio/tool-google-sheets",
+            "actionName": "get_all_rows",
+            "pieceVersion": "^2.0.0",
+            "propertySettings": {
+              "spreadsheetId": { "type": "MANUAL" },
+              "sheetId": { "type": "MANUAL" },
+              "limit": { "type": "MANUAL" }
+            },
+            "sampleData": {},
+            "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "CODE",
+            "displayName": "Prepare Email and WhatsApp Payload",
+            "valid": true,
+            "settings": {
+              "input": {
+                "noticeRows": "{{step_1['data']}}",
+                "firmRows": "{{step_2['data']}}",
+                "body": "{{trigger['body']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const notices = inputs.noticeRows || [];\n  if (notices.length === 0) return { found: false, error: 'notice_not_found' };\n  const notice = notices[0];\n  const vals = notice.values || notice;\n  const firm = (inputs.firmRows || [])[0] || {};\n  return {\n    found: true,\n    row_number: notice.row || 0,\n    notice_id: vals.A || notice.id || '',\n    client: vals.B || notice.client || '',\n    client_id: vals.C || notice.clientId || '',\n    notice_type: vals.D || notice.type || '',\n    section: vals.E || notice.section || '',\n    due_date: vals.F || notice.dueDate || '',\n    notice_status: vals.G || notice.status || '',\n    details: vals.H || notice.details || '',\n    received_date: vals.I || notice.receivedDate || '',\n    assigned_to: vals.J || notice.assignedTo || '',\n    priority: vals.K || notice.priority || '',\n    partner_email: firm.partner_email || firm.partnerEmail || '',\n    partner_phone: firm.partner_phone || firm.partnerPhone || '',\n    approved_text: inputs.body.draft_text || inputs.body.approved_text || '',\n    approved_by: inputs.body.approved_by || '',\n    dispatched_to: inputs.body.dispatched_to || '',\n    dispatch_method: inputs.body.dispatch_method || 'Email',\n    client_email: inputs.body.client_email || ''\n  };\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Update Notice Status",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "664138993",
+                  "columnName": "id",
+                  "searchValue": "{{step_3['notice_id']}}",
+                  "values": {
+                    "status": "responded",
+                    "responded_date": "{{$now}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "update_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": { "type": "MANUAL" },
+                  "sheetId": { "type": "MANUAL" },
+                  "columnName": { "type": "MANUAL" },
+                  "searchValue": { "type": "MANUAL" },
+                  "values": { "type": "MANUAL", "schema": {} }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Send Response via Gmail",
+                "valid": true,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "to": "{{step_3['client_email']}}",
+                    "subject": "Response to Notice u/s {{step_3['section']}} - {{step_3['client']}}",
+                    "body": "{{step_3['approved_text']}}"
+                  },
+                  "pieceName": "@puchoaistudio/tool-gmail",
+                  "actionName": "send_email",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "to": { "type": "MANUAL" },
+                    "subject": { "type": "MANUAL" },
+                    "body": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": false } }
+                },
+                "nextAction": {
+                  "name": "step_6",
+                  "type": "PIECE",
+                  "displayName": "Send WhatsApp Confirmation to Partner",
+                  "valid": true,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "to": "{{step_3['partner_phone']}}",
+                      "text": "Notice response dispatched successfully. Section: {{step_3['section']}} | Client: {{step_3['client']}} | Sent via Gmail."
+                    },
+                    "pieceName": "@puchoaistudio/tool-whatsapp",
+                    "actionName": "sendMessage",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "to": { "type": "MANUAL" },
+                      "text": { "type": "MANUAL" }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": true } }
+                  },
+                  "nextAction": {
+                    "name": "step_7",
+                    "type": "PIECE",
+                    "displayName": "Log to noticeResponseLog",
+                    "valid": true,
+                    "skip": false,
+                    "settings": {
+                      "input": {
+                        "auth": "",
+                        "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                        "sheetId": 1068549989,
+                        "includeTeamDrives": false,
+                        "as_string": false,
+                        "first_row_headers": true,
+                        "values": {
+                          "A": "{{step_3['notice_id']}}",
+                          "B": "{{$now}}",
+                          "C": "{{step_3['approved_text']}}",
+                          "D": "{{step_3['approved_by']}}",
+                          "E": "{{step_3['dispatched_to']}}",
+                          "F": "{{step_3['dispatch_method']}}"
+                        }
+                      },
+                      "pieceName": "@puchoaistudio/tool-google-sheets",
+                      "actionName": "insert_row",
+                      "pieceVersion": "^2.0.0",
+                      "propertySettings": {
+                        "spreadsheetId": { "type": "MANUAL" },
+                        "sheetId": { "type": "MANUAL" },
+                        "values": {
+                          "type": "MANUAL",
+                          "schema": {
+                            "A": { "displayName": "notice_id", "defaultValue": "" },
+                            "B": { "displayName": "response_date", "defaultValue": "" },
+                            "C": { "displayName": "draft_text", "defaultValue": "" },
+                            "D": { "displayName": "approved_by", "defaultValue": "" },
+                            "E": { "displayName": "dispatched_to", "defaultValue": "" },
+                            "F": { "displayName": "dispatch_method", "defaultValue": "" }
+                          }
+                        }
+                      },
+                      "sampleData": {},
+                      "errorHandlingOptions": { "retryOnFailure": { "value": true }, "continueOnFailure": { "value": true } }
+                    },
+                    "nextAction": {
+                      "name": "step_8",
+                      "type": "PIECE",
+                      "displayName": "Return Success",
+                      "valid": true,
+                      "settings": {
+                        "input": {
+                          "auth": "",
+                          "responseType": "json",
+                          "respond": "stop",
+                          "body": {
+                            "success": true,
+                            "message": "Draft approved and sent successfully.",
+                            "status": "Sent",
+                            "notice_id": "{{step_3['notice_id']}}",
+                            "client": "{{step_3['client']}}",
+                            "section": "{{step_3['section']}}",
+                            "notice_type": "{{step_3['notice_type']}}",
+                            "due_date": "{{step_3['due_date']}}",
+                            "received_date": "{{step_3['received_date']}}",
+                            "assigned_to": "{{step_3['assigned_to']}}",
+                            "priority": "{{step_3['priority']}}",
+                            "approved_by": "{{step_3['approved_by']}}",
+                            "dispatched_to": "{{step_3['dispatched_to']}}",
+                            "dispatch_method": "{{step_3['dispatch_method']}}"
+                          },
+                          "fields": {
+                            "success": true,
+                            "notice_id": "{{step_3['notice_id']}}",
+                            "client": "{{step_3['client']}}",
+                            "section": "{{step_3['section']}}",
+                            "notice_type": "{{step_3['notice_type']}}",
+                            "due_date": "{{step_3['due_date']}}",
+                            "received_date": "{{step_3['received_date']}}",
+                            "assigned_to": "{{step_3['assigned_to']}}",
+                            "priority": "{{step_3['priority']}}",
+                            "approved_by": "{{step_3['approved_by']}}",
+                            "dispatched_to": "{{step_3['dispatched_to']}}",
+                            "dispatch_method": "{{step_3['dispatch_method']}}",
+                            "message": "Notice response dispatched successfully"
+                          }
+                        },
+                        "pieceName": "@puchoaistudio/tool-webhook",
+                        "actionName": "return_response",
+                        "pieceVersion": "^2.0.0",
+                        "propertySettings": {
+                          "responseType": { "type": "MANUAL" },
+                          "fields": { "type": "MANUAL", "schema": {} },
+                          "respond": { "type": "MANUAL" }
+                        },
+                        "sampleData": {},
+                        "errorHandlingOptions": { "retryOnFailure": { "value": false }, "continueOnFailure": { "value": false } }
+                      },
+                      "nextAction": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-18 Generate Recon Mismatch Report",
+  "description": "Triggered via webhook with a run_id. Reads gstReconDetails for mismatches, categorizes them, uses LLM to generate a narrative summary, sends WhatsApp to partner, and returns the report.",
+  "tags": ["gst", "reconciliation", "mismatch", "report", "whatsapp"],
+  "template": {
+    "displayName": "WF-18 Generate Recon Mismatch Report",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Mismatch Report Requested via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read gstReconDetails for Mismatches",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "gstReconDetails",
+            "columnName": "run_id",
+            "searchValue": "{{trigger['body']['run_id']}}",
+            "limit": 50
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "find_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": { "type": "MANUAL" },
+            "sheetId": { "type": "MANUAL" },
+            "columnName": { "type": "MANUAL" },
+            "searchValue": { "type": "MANUAL" },
+            "limit": { "type": "MANUAL" }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Categorize Mismatches by Type",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "reconRows": "{{step_1['data']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const rows = inputs.reconRows || [];\n  const categories = { missing_in_portal: [], missing_in_books: [], value_mismatch: [], tax_mismatch: [] };\n\n  for (const row of rows) {\n    if (row.match_status === 'matched' || row.match_status === 'completed') continue;\n    let resultData = {};\n    try { resultData = typeof row.result_data === 'string' ? JSON.parse(row.result_data) : (row.result_data || {}); } catch (e) {}\n    const results = resultData.results || [];\n    for (const r of results) {\n      if (r.match_status === 'matched' || r.match_status === 'completed') continue;\n      const mtype = r.match_type || r.match_status || 'unknown';\n      if (mtype.includes('missing_in_portal')) categories.missing_in_portal.push(r);\n      else if (mtype.includes('missing_in_books')) categories.missing_in_books.push(r);\n      else if (mtype.includes('tax_mismatch')) categories.tax_mismatch.push(r);\n      else if (mtype.includes('value_mismatch')) categories.value_mismatch.push(r);\n    }\n  }\n\n  const totalMismatched = Object.values(categories).reduce((s, a) => s + a.length, 0);\n  const summary = `Mismatches: missing_in_portal=${categories.missing_in_portal.length}, missing_in_books=${categories.missing_in_books.length}, value_mismatch=${categories.value_mismatch.length}, tax_mismatch=${categories.tax_mismatch.length}`;\n\n  return { categories, totalMismatched, summary };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "PIECE",
+            "displayName": "LLM Generate Narrative Summary",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "input": {
+                "auth": "",
+                "model": "gpt-4o",
+                "query": "You are a CA firm analyst. Based on the GST mismatch data below, generate a concise 4-5 line WhatsApp message for the CA partner summarizing the key findings and recommended actions.\n\nSummary: {{step_2['summary']}}\n\nMismatches detail: {{step_2['categories']}}\n\nWrite ONLY the message. Professional tone. Include key numbers.",
+                "temperature": 0.5,
+                "maxTokens": "500"
+              },
+              "pieceName": "@puchoaistudio/tool-llm-ai",
+              "actionName": "askLlm",
+              "pieceVersion": "^2.0.0",
+              "propertySettings": {
+                "model": { "type": "MANUAL" },
+                "query": { "type": "MANUAL" },
+                "temperature": { "type": "MANUAL" },
+                "maxTokens": { "type": "MANUAL" }
+              },
+              "sampleData": {},
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": true }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Send WhatsApp to Partner",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "to": "919876543210",
+                  "text": "{{step_3['data']['response']}}"
+                },
+                "pieceName": "@puchoaistudio/tool-whatsapp",
+                "actionName": "sendMessage",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "to": { "type": "MANUAL" },
+                  "text": { "type": "MANUAL" }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": true }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "type": "PIECE",
+                "displayName": "Return Mismatch Report",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "responseType": "json",
+                    "fields": {
+                      "success": true,
+                      "run_id": "{{trigger['body']['run_id']}}",
+                      "summary": "{{step_2['summary']}}",
+                      "narrative": "{{step_3['data']['response']}}"
+                    },
+                    "respond": "stop"
+                  },
+                  "pieceName": "@puchoaistudio/tool-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "responseType": { "type": "MANUAL" },
+                    "fields": { "type": "MANUAL", "schema": {} },
+                    "respond": { "type": "MANUAL" }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": { "value": false },
+                    "continueOnFailure": { "value": false }
+                  }
+                },
+                "nextAction": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}

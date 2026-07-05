@@ -1,0 +1,276 @@
+{
+  "created": 0,
+  "updated": 0,
+  "name": "WF-23 Bulk Document Request",
+  "description": "Receives client_type filter, docType, and period via webhook. Reads clients filtered by type. Loops through matching clients: inserts document request into documents sheet, LLM drafts WhatsApp, sends WhatsApp. Returns summary.",
+  "tags": [
+    "document",
+    "bulk",
+    "request",
+    "webhook"
+  ],
+  "template": {
+    "displayName": "WF-23 Bulk Document Request",
+    "trigger": {
+      "name": "trigger",
+      "type": "PIECE_TRIGGER",
+      "displayName": "When Bulk Document Request Submitted via Webhook",
+      "valid": true,
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.0",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        }
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "displayName": "Read All Clients",
+        "valid": true,
+        "skip": false,
+        "settings": {
+          "input": {
+            "auth": "",
+            "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+            "sheetId": "501268765",
+            "limit": 1000
+          },
+          "pieceName": "@puchoaistudio/tool-google-sheets",
+          "actionName": "get_all_rows",
+          "pieceVersion": "^2.0.0",
+          "propertySettings": {
+            "spreadsheetId": {
+              "type": "MANUAL"
+            },
+            "sheetId": {
+              "type": "MANUAL"
+            },
+            "limit": {
+              "type": "MANUAL"
+            }
+          },
+          "sampleData": {},
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": true
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "CODE",
+          "displayName": "Filter Clients by Type",
+          "valid": true,
+          "skip": false,
+          "settings": {
+            "input": {
+              "clients": "{{step_1[\"data\"]}}",
+              "body": "{{trigger[\"body\"]}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const clients = inputs.clients || [];\n  const filter = (inputs.body.client_type || \"\").toLowerCase();\n  const filtered = [];\n  for (const c of clients) {\n    if (c.status === 'inactive') continue;\n    const ct = (c.type || c.clientType || \"\").toLowerCase();\n    if (filter === \"all\" || filter === \"\" || ct === filter) {\n      filtered.push({\n        id: c.id || c.clientId || \"\",\n        name: c.name || c.clientName || \"Client\",\n        phone: c.phone || c.ownerPhone || \"\"\n      });\n    }\n  }\n  return { filtered, count: filtered.length };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": false
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "type": "LOOP",
+            "displayName": "Loop Through Filtered Clients",
+            "valid": true,
+            "skip": false,
+            "settings": {
+              "items": "{{step_2[\"filtered\"]}}"
+            },
+            "firstLoopAction": {
+              "name": "step_3a",
+              "type": "PIECE",
+              "displayName": "Insert Document Request",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "spreadsheetId": "1_SfnQkdAIuNFMGJTi4I0pHdfA4EwaDIb3XZpZYe-9M0",
+                  "sheetId": "1432980608",
+                  "values": {
+                    "id": "DOC-1782210385990-{{step_3[loopItem]['id']}}",
+                    "client": "{{step_3[loopItem]['name']}}",
+                    "docType": "{{trigger['body']['docType']}}",
+                    "status": "Requested",
+                    "requestedDate": "{{$now}}",
+                    "lastFollowUp": "{{$now}}",
+                    "period": "{{trigger['body']['period']}}"
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-google-sheets",
+                "actionName": "insert_row",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "spreadsheetId": {
+                    "type": "MANUAL"
+                  },
+                  "sheetId": {
+                    "type": "MANUAL"
+                  },
+                  "values": {
+                    "type": "MANUAL",
+                    "schema": {}
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": true
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "nextAction": {
+                "name": "step_3b",
+                "type": "PIECE",
+                "displayName": "LLM Draft WhatsApp Message",
+                "valid": true,
+                "skip": false,
+                "settings": {
+                  "input": {
+                    "auth": "",
+                    "model": "gpt-4o",
+                    "query": "You are a CA firm assistant. Draft a 3-line WhatsApp message requesting the following document from the client. Use the client's first name. Friendly, professional tone.\n\nClient: {{step_3[loopItem][\"name\"]}}\nDocument: {{trigger[\"body\"][\"docType\"]}}\nPeriod: {{trigger[\"body\"][\"period\"]}}\n\nWrite ONLY the message. No markdown.",
+                    "temperature": 0.7,
+                    "maxTokens": "500"
+                  },
+                  "pieceName": "@puchoaistudio/tool-llm-ai",
+                  "actionName": "askLlm",
+                  "pieceVersion": "^2.0.0",
+                  "propertySettings": {
+                    "model": {
+                      "type": "MANUAL"
+                    },
+                    "query": {
+                      "type": "MANUAL"
+                    },
+                    "temperature": {
+                      "type": "MANUAL"
+                    },
+                    "maxTokens": {
+                      "type": "MANUAL"
+                    }
+                  },
+                  "sampleData": {},
+                  "errorHandlingOptions": {
+                    "retryOnFailure": {
+                      "value": false
+                    },
+                    "continueOnFailure": {
+                      "value": true
+                    }
+                  }
+                },
+                "nextAction": {
+                  "name": "step_3c",
+                  "type": "PIECE",
+                  "displayName": "Send WhatsApp to Client",
+                  "valid": true,
+                  "skip": false,
+                  "settings": {
+                    "input": {
+                      "auth": "",
+                      "to": "{{step_3[loopItem][\"phone\"]}}",
+                      "text": "{{step_3b[\"data\"][\"response\"]}}"
+                    },
+                    "pieceName": "@puchoaistudio/tool-whatsapp",
+                    "actionName": "sendMessage",
+                    "pieceVersion": "^2.0.0",
+                    "propertySettings": {
+                      "to": {
+                        "type": "MANUAL"
+                      },
+                      "text": {
+                        "type": "MANUAL"
+                      }
+                    },
+                    "sampleData": {},
+                    "errorHandlingOptions": {
+                      "retryOnFailure": {
+                        "value": true
+                      },
+                      "continueOnFailure": {
+                        "value": true
+                      }
+                    }
+                  },
+                  "nextAction": null
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "type": "PIECE",
+              "displayName": "Return Summary",
+              "valid": true,
+              "skip": false,
+              "settings": {
+                "input": {
+                  "auth": "",
+                  "responseType": "json",
+                  "fields": {
+                    "success": true,
+                    "clients_processed": "{{step_2[\"count\"]}}",
+                    "docType": "{{trigger[\"body\"][\"docType\"]}}",
+                    "period": "{{trigger[\"body\"][\"period\"]}}",
+                    "message": "Document requests sent to {{step_2[\"count\"]}} client(s)"
+                  },
+                  "respond": "stop"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "^2.0.0",
+                "propertySettings": {
+                  "responseType": {
+                    "type": "MANUAL"
+                  },
+                  "fields": {
+                    "type": "MANUAL",
+                    "schema": {}
+                  },
+                  "respond": {
+                    "type": "MANUAL"
+                  }
+                },
+                "sampleData": {},
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "schemaVersion": "7"
+  }
+}
